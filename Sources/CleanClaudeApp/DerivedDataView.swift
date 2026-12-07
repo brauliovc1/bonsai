@@ -49,6 +49,7 @@ struct DerivedDataView: View {
             }
             .width(min: 64, ideal: 78)
         }
+        .alternatingRowBackgrounds(.disabled)
         .contextMenu(forSelectionType: DerivedDataRow.ID.self) { ids in
             let rows = model.rows.filter { ids.contains($0.id) }
             if !rows.isEmpty {

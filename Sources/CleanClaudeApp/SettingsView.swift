@@ -17,7 +17,7 @@ struct SettingsView: View {
                 .tag(SettingsModel.Tab.autoMode)
         }
         .frame(width: 540)
-        .frame(minHeight: 360)
+        .frame(minHeight: 560)
         .onAppear { model.load() }
     }
 }

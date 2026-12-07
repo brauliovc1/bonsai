@@ -43,7 +43,9 @@ extension AutoModeModel {
 
     public static let idleThresholdNote = "Change it in General."
     /// Under "Include Claude worktrees" (PLAN §4.1, exact copy).
-    public static let claudeWarning = SafetyReason.claudeSessionWarning
+    /// Under "Include Claude worktrees": about all of them, so not the per-worktree sentence ("This worktree…").
+    public static let claudeWarning = "Off: auto clean leaves worktrees made by Claude alone. Removing one deletes "
+        + "its session's folder, so that session can't continue where it left off. Branches are kept either way."
 
     /// "report only: would remove 2 worktrees (about 1.2 GB), 1 with local work."
     static func describe(_ run: AutoRunSummary) -> String {

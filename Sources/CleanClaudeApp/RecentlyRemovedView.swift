@@ -10,7 +10,16 @@ struct RecentlyRemovedView: View {
             if let error = model.logError {
                 ProblemBanner(text: error)
             }
-            table
+            if model.rows.isEmpty, model.logError == nil {
+                ContentUnavailableView {
+                    Label("Nothing removed yet", systemImage: "clock.arrow.circlepath")
+                } description: {
+                    Text("Every cleanup is written here with what it freed. Removed worktrees keep their branch, "
+                        + "so you can bring them back from this list.")
+                }
+            } else {
+                table
+            }
             if let message = model.message {
                 Divider()
                 MessageBar(message: message) { model.message = nil }
@@ -58,6 +67,7 @@ struct RecentlyRemovedView: View {
             }
             .width(min: 90, ideal: 96, max: 120)
         }
+        .alternatingRowBackgrounds(.disabled)
         .contextMenu(forSelectionType: RemovalLogRow.ID.self) { ids in
             let rows = model.rows.filter { ids.contains($0.id) }
             if rows.count == 1, let row = rows.first, row.isRestorable {
@@ -66,15 +76,6 @@ struct RecentlyRemovedView: View {
             }
             if !rows.isEmpty {
                 Button(rows.count == 1 ? "Copy Path" : "Copy Paths") { FolderActions.copy(rows.map(\.path)) }
-            }
-        }
-        .overlay {
-            if model.rows.isEmpty, model.logError == nil {
-                ContentUnavailableView(
-                    "Nothing removed yet",
-                    systemImage: "clock.arrow.circlepath",
-                    description: Text("Every cleanup is logged here; removed worktrees can be restored.")
-                )
             }
         }
     }

@@ -58,6 +58,7 @@ struct ProjectsView: View {
                 TableRow(item)
             }
         }
+        .alternatingRowBackgrounds(.disabled)
         .contextMenu(forSelectionType: ProjectTableItem.ID.self) { ids in
             contextMenu(for: rowIDs(ids))
         } primaryAction: { ids in
