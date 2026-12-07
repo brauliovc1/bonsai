@@ -74,7 +74,7 @@ struct ProjectStatusCell: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Badge(text: row.statusText, color: color)
+            Badge(text: row.statusText, tone: tone)
             if let note = row.recentNote {
                 Text(note)
                     .foregroundStyle(.secondary)
@@ -89,12 +89,12 @@ struct ProjectStatusCell: View {
         .help(row.statusHelp)
     }
 
-    private var color: Color {
+    private var tone: StatusTone {
         switch row.status {
         case .ready: .green
         case .recent: .blue
-        case .idleUnknown: .secondary
-        case .blocked, .usedElsewhere: .purple
+        case .idleUnknown: .grey
+        case .blocked, .usedElsewhere: .orange
         }
     }
 }

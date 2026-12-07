@@ -128,7 +128,7 @@ private struct DerivedDataStateCell: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Badge(text: row.stateText, color: color)
+            Badge(text: row.stateText, tone: tone)
             Text(row.shortReason)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -137,11 +137,11 @@ private struct DerivedDataStateCell: View {
         .help(row.reason)
     }
 
-    private var color: Color {
+    /// Green is what can be freed, as on every other screen: an orphan. A live project's folder stays, so it is grey.
+    private var tone: StatusTone {
         switch row.tone {
-        case .orphaned: .red
-        case .live: .green
-        case .internalOrCache: .secondary
+        case .orphaned: .green
+        case .live, .internalOrCache: .grey
         case .warning: .orange
         }
     }

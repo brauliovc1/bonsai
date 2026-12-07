@@ -193,7 +193,7 @@ private struct CacheStatusCell: View {
     var body: some View {
         switch row.tone {
         case .ready:
-            Badge(text: row.statusText, color: .green)
+            Badge(text: row.statusText, tone: .green)
         case .waiting:
             Label(row.statusText, systemImage: "hourglass")
                 .foregroundStyle(.orange)

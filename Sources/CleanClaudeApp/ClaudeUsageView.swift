@@ -89,7 +89,7 @@ struct ClaudeUsageView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if row.folderGone {
-                        Badge(text: "folder gone", color: .orange)
+                        Badge(text: "folder gone", tone: .orange)
                             .help("The project this transcript folder belongs to no longer exists")
                     }
                     Text(row.sizeText).monospacedDigit()
