@@ -18,7 +18,7 @@
 brew install --cask brauliovc1/tap/bonsai
 ```
 
-<p align="center"><sub>Bonsai isn't signed by Apple yet, so the Homebrew install clears macOS's download flag for it.</sub></p>
+<p align="center"><sub>Signed with a Developer ID and notarized by Apple, so it opens like any other app you download.</sub></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
@@ -130,9 +130,9 @@ Every command that deletes only prints what it would do until you add `--yes`. `
 <details>
 <summary><b>Other ways to install</b></summary>
 
-**Download.** Get the `.dmg` from [Releases](https://github.com/brauliovc1/bonsai/releases/latest), open it, and drag Bonsai to Applications. The first time, macOS blocks it: open **System Settings › Privacy & Security**, find Bonsai near the bottom, and click **Open Anyway**.
+**Download.** Get the `.dmg` from [Releases](https://github.com/brauliovc1/bonsai/releases/latest), open it, and drag Bonsai to Applications.
 
-**The command only.** Unzip `bonsai-<version>-macos.zip` from the same page and put `bonsai` on your `PATH` (if macOS blocks it: `xattr -d com.apple.quarantine bonsai`).
+**The command only.** Unzip `bonsai-<version>-macos.zip` from the same page and put `bonsai` on your `PATH`. It is notarized too; the first run checks that with Apple, so it needs to be online once.
 
 **Build from source** (Xcode 16 or later):
 
