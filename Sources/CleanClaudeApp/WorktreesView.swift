@@ -1,3 +1,4 @@
+import AppKit
 import CleanAppModel
 import CleanCore
 import SwiftUI
@@ -8,6 +9,7 @@ import SwiftUI
 /// Keyboard: Delete opens the removal confirmation, Space shows or hides the details, ⌘R scans again.
 struct WorktreesView: View {
     @Bindable var model: WorktreesModel
+    @Environment(\.openSettings) private var openSettings
     /// False in a narrow window: the activity column goes first.
     @State private var showsActivity = true
 
@@ -119,7 +121,16 @@ struct WorktreesView: View {
     @ViewBuilder
     private var emptyState: some View {
         if model.groups.isEmpty, !model.app.isScanning {
-            if model.linkedRows.isEmpty {
+            if model.app.roots.isEmpty, model.app.problem == nil, model.app.lastScanAt != nil {
+                EmptyState(
+                    systemImage: "folder.badge.plus", headline: "Choose where your code lives",
+                    line: "Bonsai looks for worktrees inside the folders you add in Settings.",
+                    actionTitle: "Add a folder…"
+                ) {
+                    openSettings()
+                    NSApp.activate()
+                }
+            } else if model.linkedRows.isEmpty {
                 EmptyState(systemImage: "arrow.triangle.branch", headline: "No worktrees", line: noWorktreesLine)
             } else if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                 ContentUnavailableView.search(text: model.searchText)

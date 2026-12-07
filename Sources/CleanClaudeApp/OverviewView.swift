@@ -40,7 +40,11 @@ struct OverviewView: View {
             if let problem = model.app.problem {
                 ProblemBanner(text: problem)
             }
-            hero
+            if needsFolders {
+                WelcomeCard(settings: settings)
+            } else {
+                hero
+            }
             if let space = model.space {
                 VStack(alignment: .leading, spacing: 10) {
                     SpaceBreakdownBar(space: space, segments: segments, level: model.level)
@@ -49,8 +53,15 @@ struct OverviewView: View {
             }
             categories
             lines
-            AutoCleanRow(line: model.autoClean, settings: settings)
+            if !needsFolders {
+                AutoCleanRow(line: model.autoClean, settings: settings)
+            }
         }
+    }
+
+    /// A first run: a scan has happened and found no folder to look in (none saved and no ~/Documents/GitHub).
+    private var needsFolders: Bool {
+        model.app.problem == nil && model.app.lastScanAt != nil && !model.app.isScanning && model.app.roots.isEmpty
     }
 
     // MARK: - Hero
