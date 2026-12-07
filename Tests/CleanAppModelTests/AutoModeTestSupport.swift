@@ -55,6 +55,8 @@ struct AutoWorld {
     let clock: TestClock
     let notifier: RecordingNotifier
     let models: ScreenModels
+    /// Kept for as long as the world: the models' runner answers through it (DerivedData asks `defaults`).
+    let toolchain: FakeToolchain
 
     var app: AppModel { models.app }
     var autoMode: AutoModeModel { models.autoMode }
@@ -93,8 +95,9 @@ struct AutoWorld {
         }
         let notifier = RecordingNotifier()
         let app = AppModel(environment: environment, git: git)
-        let models = ScreenModels(app: app, runner: FakeToolchain().runner, notifier: notifier)
-        return AutoWorld(demo: demo, clock: clock, notifier: notifier, models: models)
+        let toolchain = FakeToolchain()
+        let models = ScreenModels(app: app, runner: toolchain.runner, notifier: notifier)
+        return AutoWorld(demo: demo, clock: clock, notifier: notifier, models: models, toolchain: toolchain)
     }
 
     func remove() {

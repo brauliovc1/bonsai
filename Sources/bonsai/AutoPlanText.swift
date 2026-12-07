@@ -10,7 +10,9 @@ struct AutoPlanText {
     let now: Date
 
     func render() -> String {
-        var lines: [String] = [modeLine, rulesLine, ""]
+        var lines: [String] = [modeLine, rulesLine]
+        if let categories = categoriesLine { lines.append(categories) }
+        lines.append("")
 
         lines.append("SKIPPED (\(plan.skipped.count)):")
         lines += indented(plan.skipped.map { skipped in
@@ -69,6 +71,17 @@ struct AutoPlanText {
             return "Auto mode: on\(since), report-only\(until)."
         }
         return "Auto mode: on\(since)."
+    }
+
+    /// The always-safe categories the app's daily run also cleans; nil when none is on.
+    private var categoriesLine: String? {
+        let on = settings.autoCleanSince.enabled
+        guard !on.isEmpty else { return nil }
+        let names = on.map { category in
+            category.title + (settings.isReportOnly(category, now: now)
+                ? " (report-only until \(settings.reportOnlyEndsAt(category).map(DateText.short) ?? "?"))" : "")
+        }
+        return "The app's daily run also cleans: \(names.joined(separator: ", ")). This command covers worktrees only."
     }
 
     private var rulesLine: String {

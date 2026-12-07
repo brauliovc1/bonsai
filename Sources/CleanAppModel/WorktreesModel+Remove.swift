@@ -7,7 +7,11 @@ extension WorktreesModel {
     /// path now) and a fresh assessment. Allowed items carry what they were confirmed with; blocked items are
     /// listed, never removed.
     public func prepareRemoval(_ ids: Set<WorktreeRow.ID>) async -> RemovalConfirmation {
-        let chosen = rows.filter { ids.contains($0.id) }
+        await prepareRemoval(rows: rows.filter { ids.contains($0.id) })
+    }
+
+    /// The sheet for these rows, shown or not (the one review takes every worktree the total counts).
+    func prepareRemoval(rows chosen: [WorktreeRow]) async -> RemovalConfirmation {
         guard !chosen.isEmpty else { return RemovalConfirmation(items: []) }
         guard let git = app.git else {
             return RemovalConfirmation(items: chosen.map { Self.blocked($0, because: "git not found") })
@@ -66,7 +70,7 @@ extension WorktreesModel {
         guard !items.isEmpty, !isRemoving else { return [] }
         isRemoving = true
         removalsDone = 0
-        let finished = await app.cleaningUp { await remove(items) }
+        let finished = await app.cleaningUp { await runRemoval(items, onEach: { removalsDone += 1 }) }
         let busy = app.busyReason
         let report = finished ?? RemovalReport(
             outcomes: items.map { RemovalOutcome(item: $0, result: nil, error: busy) },
@@ -83,7 +87,14 @@ extension WorktreesModel {
         return report.outcomes
     }
 
-    private func remove(_ items: [RemovalConfirmation.Item]) async -> RemovalReport {
+    /// Removes `items` one at a time through `Remover` (manual mode), each refused if it changed in any way since it
+    /// was confirmed. The caller holds the cleanup guard. `stop` is asked before each one (as is whether the app is
+    /// quitting): a reason leaves it alone, never touched or logged. `onEach` runs after each one.
+    func runRemoval(
+        _ items: [RemovalConfirmation.Item],
+        stop: () -> String? = { nil },
+        onEach: () -> Void = {}
+    ) async -> RemovalReport {
         guard let git = app.git else {
             let outcomes = items.map { RemovalOutcome(item: $0, result: nil, error: "git not found") }
             return RemovalReport(outcomes: outcomes, measuredFreedBytes: nil)
@@ -100,10 +111,10 @@ extension WorktreesModel {
         let before = volumes.map(freeBytes)
         var outcomes: [RemovalOutcome] = []
         for item in items {
-            // Quitting: the removal in progress finishes and is logged, the rest are left alone.
-            if app.isQuitting {
-                outcomes.append(RemovalOutcome(item: item, result: nil, error: "not removed: the app is quitting"))
-                removalsDone += 1
+            // Quitting or stopped: the removal in progress finishes and is logged, the rest are left alone.
+            if let why = app.isQuitting ? "not removed: the app is quitting" : stop() {
+                outcomes.append(RemovalOutcome(item: item, result: nil, error: why))
+                onEach()
                 continue
             }
             do {
@@ -122,7 +133,7 @@ extension WorktreesModel {
             } catch {
                 outcomes.append(RemovalOutcome(item: item, result: nil, error: "\(error)"))
             }
-            removalsDone += 1
+            onEach()
         }
         let after = volumes.map(freeBytes)
         let removedOn = Set(zip(outcomes, itemVolumes).compactMap { outcome, volume in outcome.removed ? volume : nil })

@@ -38,11 +38,22 @@ struct SettingsCommand: AsyncParsableCommand {
         rows.append(["reportOnlyDays", "\(settings.reportOnlyDays)"])
         rows.append(["  report-only now", "\(settings.isReportOnly(now: now))"])
         rows.append(["includeClaudeInAuto", "\(settings.includeClaudeInAuto)"])
+        for category in AutoCleanCategory.allCases {
+            let since = settings.autoCleanSince[category]
+            let trial = since != nil && settings.isReportOnly(category, now: now) ? ", report-only now" : ""
+            rows.append(["autoCleanSince.\(category.rawValue)", since.map { DateText.short($0) + trial } ?? "off"])
+        }
         if let run = settings.lastAutoRun {
             let mode = run.reportOnly ? "report-only" : "removed \(run.removedCount)"
             rows.append(["lastAutoRun", "\(DateText.short(run.date)): \(mode), freed "
                 + "\(ByteFormatting.string(run.freedBytes)), notified \(run.notifiedCount), "
                 + "\(run.failures.count) failures"])
+            for category in run.categories {
+                let done = category.reportOnly
+                    ? "report-only, would clean \(category.plannedCount)"
+                    : "cleaned \(category.cleanedCount), freed \(ByteFormatting.string(category.freedBytes))"
+                rows.append(["  \(category.category.rawValue)", done])
+            }
         } else {
             rows.append(["lastAutoRun", "-"])
         }

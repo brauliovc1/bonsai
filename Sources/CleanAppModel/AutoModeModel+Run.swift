@@ -24,7 +24,8 @@ extension AutoModeModel {
     }
 
     private enum RunResult {
-        case ran(AutoRunner.Outcome, AutoRunSummary)
+        /// The worktree outcome (nil when worktree auto mode is off), the summary, and each category's report.
+        case ran(AutoRunner.Outcome?, AutoRunSummary, [CleanAllReport.Group])
         case notDue
         case problem(String)
     }
@@ -36,7 +37,7 @@ extension AutoModeModel {
         stopRequested = false
         repairMissingStartDate()
         do {
-            guard try SettingsEditor.current(app).autoEnabled else {
+            guard try SettingsEditor.current(app).anyAutoEnabled else {
                 error = "Auto mode is off."
                 return nil
             }
@@ -47,7 +48,7 @@ extension AutoModeModel {
         let finished = await app.cleaningUp(byAutoMode: true) { () -> RunResult in
             let result = await planAndRun(onlyIfDue: onlyIfDue)
             // Saved while the lock is still held, so another instance's due check sees this run.
-            if case .ran(_, let summary) = result { record(summary) }
+            if case .ran(_, let summary, _) = result { record(summary) }
             return result
         }
         guard let result = finished else {
@@ -60,8 +61,8 @@ extension AutoModeModel {
         case .problem(let problem):
             error = "Auto mode didn't run: \(problem)"
             return nil
-        case .ran(let outcome, let summary):
-            await finish(outcome, summary: summary)
+        case .ran(let outcome, let summary, let groups):
+            await finish(outcome, summary: summary, groups: groups)
             return summary
         }
     }
@@ -76,16 +77,23 @@ extension AutoModeModel {
     }
 
     /// Refreshes and notifies, after the lock is released.
-    private func finish(_ outcome: AutoRunner.Outcome, summary: AutoRunSummary) async {
-        if outcome.removed.isEmpty || app.isQuitting {
+    private func finish(_ outcome: AutoRunner.Outcome?, summary: AutoRunSummary, groups: [CleanAllReport.Group]) async {
+        let removedWorktrees = !(outcome?.removed.isEmpty ?? true)
+        let cleanedSomething = groups.contains { $0.cleanedCount > 0 }
+        if app.isQuitting || (!removedWorktrees && !cleanedSomething) {
             app.reloadLog()
             app.disk.refresh()
+        } else if let parts, !groups.isEmpty {
+            await parts.finish(groups, rescanWorktrees: removedWorktrees)
         } else {
             await app.cleanupFinished()
         }
-        // Nobody wants to hear from auto mode after turning it off, nor from an app that is quitting.
-        let stillOn = !stopRequested && (try? SettingsEditor.current(app))?.autoEnabled == true
-        if stillOn, !app.isQuitting, let content = NotificationContent.autoRun(summary, appName: appName) {
+        // Nobody wants to hear about a part after turning it off, nor from an app that is quitting.
+        let saved = try? SettingsEditor.current(app)
+        var said = summary
+        if stopRequested || saved?.autoEnabled != true { said.worktreesIncluded = false }
+        said.categories = summary.categories.filter { saved?.isAutoCleanEnabled($0.category) == true }
+        if !app.isQuitting, let content = NotificationContent.autoRun(said, appName: appName) {
             await notifier.post(content)
         }
         await onRunFinished?()
@@ -105,16 +113,76 @@ extension AutoModeModel {
         guard let scan = app.scan, let git = app.git else { return .problem("nothing was scanned") }
         // The settings the scan read: its verdicts were made with them.
         let settings = app.settings
-        guard settings.autoEnabled else { return .problem("auto mode was turned off") }
-        let plan = AutoPlanner.plan(app.assessments, settings: settings, now: now)
-        await afterPlanning()
-        let remover = Remover(git: git, settings: settings, environment: app.environment)
-        let outcome = await AutoRunner(remover: remover).run(plan, knownWorktrees: scan.worktrees) { [weak self] in
-            // nil = go on; a model that is gone stops the run.
-            guard let self else { return .turnedOff }
-            return await stopReason(planned: settings)
+        guard settings.anyAutoEnabled else { return .problem("auto mode was turned off") }
+        var outcome: AutoRunner.Outcome?
+        if settings.autoEnabled {
+            let plan = AutoPlanner.plan(app.assessments, settings: settings, now: now)
+            await afterPlanning()
+            let remover = Remover(git: git, settings: settings, environment: app.environment)
+            outcome = await AutoRunner(remover: remover).run(plan, knownWorktrees: scan.worktrees) { [weak self] in
+                // nil = go on; a model that is gone stops the run.
+                guard let self else { return .turnedOff }
+                return await stopReason(planned: settings)
+            }
         }
-        return .ran(outcome, outcome.summary(date: started))
+        let (runs, groups) = await runCategories(planned: settings)
+        var summary = outcome?.summary(date: started) ?? AutoRunSummary(date: started, reportOnly: false)
+        summary.worktreesIncluded = settings.autoEnabled
+        summary.categories = runs
+        return .ran(outcome, summary, groups)
+    }
+
+    /// The always-safe categories that are on, one after another, each from a fresh look: inside its report-only week
+    /// it only counts what it would clean; after it, everything ready goes through its screen's path, each item
+    /// checked again right before its delete, and `categoryStop` asked before each one.
+    private func runCategories(planned: Settings) async -> ([AutoCleanRun], [CleanAllReport.Group]) {
+        guard let parts else { return ([], []) }
+        var runs: [AutoCleanRun] = []
+        var groups: [CleanAllReport.Group] = []
+        for category in planned.autoCleanSince.enabled {
+            guard !app.isQuitting else { break }
+            let reportOnly = planned.isReportOnly(category, now: now)
+            // Turned off since the run began, or, for a run that deletes, its rules changed: left out.
+            guard (try? SettingsEditor.current(app))?.isAutoCleanEnabled(category) == true else { continue }
+            if !reportOnly, categoryStop(category, planned: planned) != nil { continue }
+            let look = await parts.lookAtEverything(category)
+            let ready = look.cleanable
+            var run = AutoCleanRun(
+                category: category, reportOnly: reportOnly, plannedCount: ready.count,
+                estimatedBytes: ready.compactMap(\.bytes).reduce(0, +)
+            )
+            guard !reportOnly, let payload = CleanAllReview(groups: [look]).runnable(look.part) else {
+                runs.append(run)
+                continue
+            }
+            let result = await parts.run(payload, stop: { [weak self] in
+                guard let self else { return RemovalStop.turnedOff.sentence }
+                return self.categoryStop(category, planned: planned)?.sentence
+            })
+            let group = CleanAllReport.Group(part: look.part, result: result)
+            run.cleanedCount = group.cleanedItems
+            run.freedBytes = group.freedBytes ?? 0
+            run.leftAlone = group.leftAloneLines
+            run.failures = group.failureLines
+            runs.append(run)
+            groups.append(group)
+        }
+        return (runs, groups)
+    }
+
+    /// Asked before each item of a category's run: nil to go on. Stops when the app is quitting, the category was
+    /// turned off (here or on disk), it is back inside a report-only week (turned off and on again), or, for project
+    /// folders, the idle threshold changed. The settings are re-read from disk under `settings.lock`; a file that can't
+    /// be read stops it.
+    func categoryStop(_ category: AutoCleanCategory, planned: Settings) -> RemovalStop? {
+        if app.isQuitting { return .quitting }
+        guard let saved = try? SettingsEditor.current(app) else { return .rulesChanged }
+        guard saved.isAutoCleanEnabled(category) else { return .turnedOff }
+        if saved.isReportOnly(category, now: now) { return .rulesChanged }
+        if category == .projectFolders, saved.effectiveIdleThresholdDays != planned.effectiveIdleThresholdDays {
+            return .rulesChanged
+        }
+        return nil
     }
 
     /// Asked before each removal and inside `Remover` right before git runs: nil to go on. Stops when the

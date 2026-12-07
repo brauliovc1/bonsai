@@ -2,14 +2,18 @@ import CleanAppModel
 import SwiftUI
 
 /// The main window: the sidebar in two groups ("Clean up" with what each screen can free as a badge, "History
-/// and info") and the selected screen. It opens on the Overview and measures what the total needs once.
+/// and info") and the selected screen. It opens on the Overview and measures what the total needs once. The one review
+/// (`CleanAllSheet`) is the window's own sheet, so it opens over any screen: from the Overview, the menu window or a
+/// notification.
 struct MainWindowView: View {
     let models: ScreenModels
     @Bindable private var navigation: NavigationModel
+    @Bindable private var cleanAll: CleanAllModel
 
     init(models: ScreenModels) {
         self.models = models
         navigation = models.navigation
+        cleanAll = models.cleanAll
     }
 
     var body: some View {
@@ -22,12 +26,21 @@ struct MainWindowView: View {
         .frame(minWidth: 860, minHeight: 480)
         .modifier(DockIconWhileOpen())
         .task { await models.overview.loadIfNeeded() }
+        .sheet(isPresented: $cleanAll.isShowingSheet, onDismiss: { cleanAll.dismiss() }) {
+            CleanAllSheet(model: cleanAll)
+        }
+        // A review asked for from the menu window or a notification starts here, with the window on screen. Not a
+        // `.task(id:)`: starting it changes the id, which would cancel the fresh look it starts.
+        .onAppear { Task { await cleanAll.startRequestedReview() } }
+        .onChange(of: cleanAll.isReviewRequested) { _, requested in
+            if requested { Task { await cleanAll.startRequestedReview() } }
+        }
     }
 
     @ViewBuilder
     private var detail: some View {
         switch navigation.section ?? .overview {
-        case .overview: OverviewView(model: models.overview, settings: models.settings)
+        case .overview: OverviewView(model: models.overview, settings: models.settings, cleanAll: models.cleanAll)
         case .worktrees: WorktreesView(model: models.worktrees)
         case .projects: ProjectsView(model: models.projects, navigation: models.navigation)
         case .caches: CachesView(model: models.caches)

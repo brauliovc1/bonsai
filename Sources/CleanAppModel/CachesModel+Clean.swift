@@ -23,6 +23,17 @@ extension CachesModel {
         return CachesConfirmation(items: items)
     }
 
+    /// A scan made now, and every entry it finds ready: what auto mode and the low-space notification's Clean take.
+    func prepareCleanOfEverythingReady() async -> CachesConfirmation {
+        let fresh = await scanner.scan()
+        show(fresh)
+        let home = app.environment.homeDirectory
+        return CachesConfirmation(items: fresh.ready.map { finding in
+            let row = CacheRow(finding: finding, home: home)
+            return CachesConfirmation.Item(row: row, id: row.id, name: row.name, leftAlone: nil)
+        })
+    }
+
     /// Opens the sheet for the ready rows among `ids` (default: the selection) and fills it once the scan is done.
     public func beginClean(_ ids: Set<CacheRow.ID>? = nil) async {
         let ids = (ids ?? selection).intersection(readyRows.map(\.id))
@@ -69,11 +80,7 @@ extension CachesModel {
         let items = confirmation.allowed
         guard !items.isEmpty, !isCleaning else { return .empty }
         isCleaning = true
-        let cleaner = ToolCacheCleaner(environment: app.environment, processes: processes)
-        let app = app
-        let result = await app.cleaningUp {
-            await cleaner.clean(items.compactMap(\.finding)) { await !app.isQuitting }
-        }
+        let result = await app.cleaningUp { await runClean(items) }
         let report = CachesCleanReport(items: items, result: result, busy: app.busyReason)
         cleanReport = report
         selection.subtract(report.outcomes.filter(\.isCleaned).map(\.id))
@@ -83,5 +90,19 @@ extension CachesModel {
             await refresh()
         }
         return report
+    }
+
+    /// Cleans these confirmed entries through `ToolCacheCleaner`, which checks each one again right before it; the
+    /// caller holds the cleanup guard. Asked before each entry: whether the app is quitting, then `keepGoing`.
+    func runClean(
+        _ items: [CachesConfirmation.Item],
+        keepGoing: @escaping @Sendable () async -> Bool = { true }
+    ) async -> ToolCacheCleanResult {
+        let cleaner = ToolCacheCleaner(environment: app.environment, processes: processes)
+        let app = app
+        return await cleaner.clean(items.compactMap(\.finding)) {
+            guard await !app.isQuitting else { return false }
+            return await keepGoing()
+        }
     }
 }

@@ -75,8 +75,13 @@ struct LightCleanFlow {
     /// Deletes the listed folders, one worktree at a time, through `LightCleaner`, which checks each folder again
     /// right before it deletes it, and refuses a worktree that is no longer this repo's or whose branch or HEAD
     /// is not what the sheet showed. A folder that changed since the sheet listed it is refused with its reason,
-    /// and nothing the sheet didn't list is touched. `onEach` runs after each worktree.
-    func clean(_ items: [LightCleanConfirmation.Item], onEach: () -> Void = {}) async -> [LightCleanOutcome] {
+    /// and nothing the sheet didn't list is touched. `stop` is asked before each worktree (as is whether the app is
+    /// quitting): a reason leaves it alone. `onEach` runs after each worktree.
+    func clean(
+        _ items: [LightCleanConfirmation.Item],
+        stop: () -> String? = { nil },
+        onEach: () -> Void = {}
+    ) async -> [LightCleanOutcome] {
         guard let git = app.git else {
             return items.map { LightCleanOutcome(item: $0, error: "git not found") }
         }
@@ -84,9 +89,9 @@ struct LightCleanFlow {
         let known = app.scan?.worktrees ?? []
         var outcomes: [LightCleanOutcome] = []
         for item in items {
-            // Quitting: the worktree in progress finishes, the rest are left alone.
-            if app.isQuitting {
-                outcomes.append(LightCleanOutcome(item: item, error: "the app is quitting; nothing was deleted"))
+            // Quitting or stopped: the worktree in progress finishes, the rest are left alone.
+            if let why = app.isQuitting ? "the app is quitting; nothing was deleted" : stop() {
+                outcomes.append(LightCleanOutcome(item: item, error: why))
                 onEach()
                 continue
             }

@@ -64,6 +64,6 @@ extension WorktreesModel {
     }
 
     private func clean(_ items: [LightCleanConfirmation.Item]) async -> [LightCleanOutcome] {
-        await LightCleanFlow(app: app).clean(items) { lightCleansDone += 1 }
+        await LightCleanFlow(app: app).clean(items, onEach: { lightCleansDone += 1 })
     }
 }

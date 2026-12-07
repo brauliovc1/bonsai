@@ -8,6 +8,7 @@ import SwiftUI
 struct OverviewView: View {
     let model: OverviewModel
     let settings: SettingsModel
+    let cleanAll: CleanAllModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,9 +113,9 @@ struct OverviewView: View {
                     .animation(.snappy, value: model.summary.totalBytes)
             }
             heroLine
-            if let first = cards.first {
+            if !cards.isEmpty {
                 HStack(spacing: 12) {
-                    Button { model.open(first.category) } label: {
+                    Button { Task { await cleanAll.begin() } } label: {
                         Label("Review and clean", systemImage: "scissors")
                             .font(.headline)
                             .padding(.horizontal, 6)
@@ -123,8 +124,10 @@ struct OverviewView: View {
                     .prominentButton()
                     .controlSize(.extraLarge)
                     .keyboardShortcut(.defaultAction)
-                    .help("Start with \(first.title), the largest. You confirm before anything is deleted.")
-                    Text("Starts with \(first.title)")
+                    .disabled(model.app.isCleaningUp)
+                    .help(model.app.isCleaningUp ? model.app.busySentence
+                        : "Everything Bonsai can free in one list, all ticked. You confirm before anything is deleted.")
+                    Text(cards.count == 1 ? "One list, you confirm first" : "All \(cards.count) in one list, you confirm first")
                         .font(.callout)
                         .foregroundStyle(Palette.secondaryText)
                         .lineLimit(1)
@@ -265,14 +268,14 @@ struct OverviewView: View {
         }
     }
 
-    /// Why the category is safe to clean, as a tag.
+    /// Why the category is safe to clean, as a tag (the one review's groups say the same).
     private func safety(_ category: OverviewCategory) -> String {
         switch category {
-        case .worktrees: "Branches kept"
-        case .projectFolders: "Reinstall anytime"
-        case .toolCaches: "Re-download on demand"
-        case .dockerSimulators: "Volumes untouched"
-        case .derivedData: "Rebuilt if needed"
+        case .worktrees: ReclaimSummary.Part.worktrees.safetyTag
+        case .projectFolders: ReclaimSummary.Part.projectFolders.safetyTag
+        case .toolCaches: ReclaimSummary.Part.toolCaches.safetyTag
+        case .dockerSimulators: ReclaimSummary.Part.docker.safetyTag
+        case .derivedData: ReclaimSummary.Part.derivedData.safetyTag
         }
     }
 

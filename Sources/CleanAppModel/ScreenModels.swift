@@ -20,6 +20,8 @@ public final class ScreenModels {
     public let autoScheduler: AutoModeScheduler
     public let launchAtLogin: LaunchAtLoginModel
     public let menuBar: MenuBarModel
+    /// The one review for everything the total counts, and the notification's Clean of the always-safe set.
+    public let cleanAll: CleanAllModel
 
     /// `runner`: how docker, xcrun and `defaults` are run; tests pass a scripted one. `processes`: where the
     /// Tool caches screen gets process lists (the app adds its NSWorkspace check for Cursor). `notifier` and
@@ -44,7 +46,13 @@ public final class ScreenModels {
         caches = CachesModel(app: app, processes: processes)
         claudeUsage = ClaudeUsageModel(app: app)
         settings = SettingsModel(app: app)
+        let parts = CleanupParts(
+            app: app, worktrees: worktrees, projects: projects, caches: caches, derivedData: derivedData,
+            dockerSimulators: dockerSimulators
+        )
         autoMode = AutoModeModel(app: app, notifier: notifier, appName: appName)
+        autoMode.parts = parts
+        cleanAll = CleanAllModel(parts: parts, notifier: notifier, appName: appName)
         autoScheduler = AutoModeScheduler(model: autoMode)
         launchAtLogin = LaunchAtLoginModel(service: loginItems ?? UnavailableLoginItems())
         let menuBar = MenuBarModel(app: app, notifier: notifier, appName: appName)
@@ -64,6 +72,14 @@ public final class ScreenModels {
         menuBar.reclaimableBytes = { [overview = self.overview] in
             let summary = overview.summary
             return summary.pendingParts.count == ReclaimSummary.Part.allCases.count ? nil : summary.totalBytes
+        }
+        cleanAll.summary = { [overview = self.overview] in overview.summary }
+        // The low-space notification's buttons: the always-safe set and the whole total, measured first if no screen
+        // has yet (the user is low on space: worth the look).
+        menuBar.lowSpaceSizes = { [overview = self.overview] in
+            await overview.loadIfNeeded()
+            let summary = overview.summary
+            return (safe: summary.bytes(ReclaimSummary.alwaysSafe), total: summary.totalBytes)
         }
     }
 }

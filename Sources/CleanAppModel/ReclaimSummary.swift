@@ -107,6 +107,10 @@ public struct ReclaimSummary: Equatable, Sendable {
         return lines.joined(separator: "\n")
     }
 
+    /// The parts auto clean and the low-space notification's Clean may take without a review: what each deletes comes
+    /// back by itself. Never worktrees, Docker or simulators.
+    public static let alwaysSafe: [Part] = [.projectFolders, .toolCaches, .derivedData]
+
     /// "Worktrees", "Worktrees or Docker", "Worktrees, Docker or Simulators".
     public static func names(_ parts: [Part]) -> String {
         let titles = parts.map(\.title)

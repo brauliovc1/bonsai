@@ -1,9 +1,10 @@
 import Foundation
 
-/// What the last auto-mode run did, kept in `settings.json`.
+/// What the last auto-mode run did, kept in `settings.json`: the worktrees (when worktree auto mode was on) and each
+/// always-safe category whose auto clean was on.
 public struct AutoRunSummary: Sendable, Codable, Equatable {
     public var date: Date
-    /// The run was inside the report-only window and removed nothing.
+    /// The worktree part was inside the report-only window and removed nothing.
     public var reportOnly: Bool
     public var removedCount: Int
     /// Measured from the volume, not added up from estimates.
@@ -23,6 +24,11 @@ public struct AutoRunSummary: Sendable, Codable, Equatable {
     public var stopReason: RemovalStop?
     /// Planned worktrees not removed because the run stopped (never touched).
     public var stoppedCount: Int
+    /// Worktree auto mode was on for this run; false when only always-safe categories ran (the worktree counts are
+    /// then all zero and mean nothing). Files written before categories existed read as true.
+    public var worktreesIncluded: Bool
+    /// What each always-safe category did, in `AutoCleanCategory` order; empty when none was on.
+    public var categories: [AutoCleanRun]
 
     public init(
         date: Date,
@@ -35,7 +41,9 @@ public struct AutoRunSummary: Sendable, Codable, Equatable {
         plannedCount: Int = 0,
         estimatedBytes: Int64 = 0,
         stopReason: RemovalStop? = nil,
-        stoppedCount: Int = 0
+        stoppedCount: Int = 0,
+        worktreesIncluded: Bool = true,
+        categories: [AutoCleanRun] = []
     ) {
         self.date = date
         self.reportOnly = reportOnly
@@ -48,11 +56,13 @@ public struct AutoRunSummary: Sendable, Codable, Equatable {
         self.estimatedBytes = estimatedBytes
         self.stopReason = stopReason
         self.stoppedCount = stoppedCount
+        self.worktreesIncluded = worktreesIncluded
+        self.categories = categories
     }
 
     private enum CodingKeys: String, CodingKey {
         case date, reportOnly, removedCount, freedBytes, notifiedCount, failures, refused, plannedCount, estimatedBytes
-        case stopReason, stoppedCount
+        case stopReason, stoppedCount, worktreesIncluded, categories
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,5 +83,11 @@ public struct AutoRunSummary: Sendable, Codable, Equatable {
             stopReason = nil
         }
         stoppedCount = try container.decodeIfPresent(Int.self, forKey: .stoppedCount) ?? 0
+        worktreesIncluded = try container.decodeIfPresent(Bool.self, forKey: .worktreesIncluded) ?? true
+        // A category a newer version wrote can't be read here: the lines are dropped, the run still reads.
+        categories = (try? container.decodeIfPresent([AutoCleanRun].self, forKey: .categories)) ?? []
     }
+
+    /// Bytes freed in this run: the worktrees' and every category's, measured.
+    public var totalFreedBytes: Int64 { freedBytes + categories.map(\.freedBytes).reduce(0, +) }
 }

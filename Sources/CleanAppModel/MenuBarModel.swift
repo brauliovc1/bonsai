@@ -31,6 +31,8 @@ public final class MenuBarModel {
     private var refreshTask: Task<Void, Never>?
     /// The last low-space notification this app posted, in case its date could not be saved.
     private var lastNotice: Date?
+    /// A check is measuring what its buttons offer: the next refresh doesn't start a second one.
+    @ObservationIgnored private var isCheckingLowSpace = false
 
     public init(app: AppModel, notifier: any Notifier = SilentNotifier(), appName: String = "Bonsai") {
         self.app = app
@@ -40,6 +42,9 @@ public final class MenuBarModel {
 
     /// What Bonsai can free: the Overview's total, nil until something has been measured. `ScreenModels` sets it.
     @ObservationIgnored public var reclaimableBytes: @MainActor () -> Int64? = { nil }
+    /// For the low-space notification's buttons: what the always-safe set holds and the whole total, measured first if
+    /// needed. `ScreenModels` sets it; nil: no buttons.
+    @ObservationIgnored var lowSpaceSizes: (@MainActor () async -> (safe: Int64, total: Int64))?
 
     public var freeSpaceText: String { FreeSpaceText.label(app.disk.freeBytes) }
     public var isLow: Bool { FreeSpaceText.isLow(app.disk.freeBytes, warningGB: app.settings.lowSpaceWarningGB) }
@@ -110,15 +115,19 @@ public final class MenuBarModel {
     /// saved only when a notification was really shown (notifications not allowed = nothing written, also no
     /// settings.json on a fresh install). Unreadable settings = no notification.
     public func checkLowSpace() async {
-        guard isLow, let free = app.disk.freeBytes else { return }
+        guard isLow, let free = app.disk.freeBytes, !isCheckingLowSpace else { return }
+        isCheckingLowSpace = true
+        defer { isCheckingLowSpace = false }
         let now = app.environment.now()
         guard let settings = try? SettingsEditor.current(app) else { return }
         for last in [settings.lowSpaceNotifiedAt, lastNotice].compactMap({ $0 })
         where last <= now && now.timeIntervalSince(last) < Self.noticeInterval {
             return
         }
+        let sizes = await lowSpaceSizes?()
         let posted = await notifier.post(.lowSpace(
-            freeBytes: free, warningGB: settings.lowSpaceWarningGB, volumeName: app.disk.volumeName, appName: appName
+            freeBytes: free, warningGB: settings.lowSpaceWarningGB, volumeName: app.disk.volumeName,
+            safeBytes: sizes?.safe, canFreeBytes: sizes?.total, appName: appName
         ))
         guard posted else { return }
         lastNotice = now
