@@ -111,7 +111,9 @@ private struct CacheSection: View {
                         }
                     }
                 }
-                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+                // A card like the Overview's: on the old grey panel, green words on their tint were 4.2:1.
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.stroke))
             }
         }
     }
