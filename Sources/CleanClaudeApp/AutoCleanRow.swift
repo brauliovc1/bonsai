@@ -3,23 +3,24 @@ import CleanAppModel
 import SwiftUI
 
 /// The Overview's last row: whether auto clean is on, what it does or when it runs next, and a button to its
-/// settings ("Turn on…" opens them on the auto mode tab).
+/// settings ("Turn on…" opens them on the auto mode tab). A card like the category list above it.
 struct AutoCleanRow: View {
     let line: AutoCleanLine
     let settings: SettingsModel
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 14) {
             Image(systemName: "clock.arrow.2.circlepath")
-                .font(.system(size: 15))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 26)
+                .frame(width: 32, height: 32)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 2) {
-                Text(line.title).fontWeight(.medium)
+                Text(line.title).font(.headline)
                 Text(line.detail)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,8 +34,9 @@ struct AutoCleanRow: View {
                 NSApp.activate()
             }
         }
-        .padding(14)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.stroke))
     }
 }
