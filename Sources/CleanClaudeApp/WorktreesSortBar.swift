@@ -20,9 +20,13 @@ struct WorktreesSortBar: View {
             .pickerStyle(.segmented)
             .fixedSize()
             .help("Worktrees that can be removed, those with local work that needs you, or all of them")
-            summary(removable: removable.count, bytes: bytes)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .layoutPriority(-1)
+            // Shown whole or not at all: squeezed, it would be a lone "…".
+            ViewThatFits(in: .horizontal) {
+                summary(removable: removable.count, bytes: bytes)
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(-1)
             Menu {
                 Picker("Sort by", selection: $model.sortKey) {
                     ForEach(WorktreesModel.SortKey.allCases) { key in
