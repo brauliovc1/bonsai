@@ -64,11 +64,23 @@ CLI_ZIP = $(DIST)/$(CLI)-$(VERSION)-macos.zip
 # Wraps a built binary in the .app bundle. Shell steps for a recipe that has set `bin` to the folder SwiftPM
 # put the products in. The version numbers go into the bundle's copy of Info.plist; signing comes last, so
 # the signature covers them.
+#
+# SwiftPM records the deployment target as the binary's SDK version (sdk 14.0), and macOS draws an app that says
+# it was built with an old SDK in the old style: flat toolbars and sidebars, none of the current controls. The code
+# is compiled against the installed SDK, so the binary says that one (vtool keeps the deployment target). The asset
+# catalog holds the accent colour that Info.plist's NSAccentColorName names; actool comes with Xcode.
 define bundle_app
 test -f "$(ICNS)" || { echo "error: $(ICNS) is missing; run make icon"; exit 1; }; \
 rm -rf "$(BUNDLE)"; \
 mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"; \
-cp "$$bin/$(APP_PRODUCT)" "$(BUNDLE)/Contents/MacOS/$(EXECUTABLE)"; \
+exe="$(BUNDLE)/Contents/MacOS/$(EXECUTABLE)"; \
+sdk="$$(xcrun --sdk macosx --show-sdk-version)"; \
+minos="$$(vtool -show-build "$$bin/$(APP_PRODUCT)" | awk '/minos/ { print $$2; exit }')"; \
+vtool -set-build-version macos "$$minos" "$$sdk" -replace -output "$$exe" "$$bin/$(APP_PRODUCT)" 2>/dev/null; \
+vtool -show-build "$$exe" | grep -q "sdk $$sdk" || { echo "error: couldn't set the SDK version of $$exe to $$sdk"; exit 1; }; \
+xcrun actool "$(ROOT)/Resources/Assets.xcassets" --compile "$(BUNDLE)/Contents/Resources" --platform macosx \
+	--minimum-deployment-target "$$minos" >/dev/null; \
+test -f "$(BUNDLE)/Contents/Resources/Assets.car" || { echo "error: actool didn't write Assets.car"; exit 1; }; \
 cp "$(ROOT)/Resources/Info.plist" "$(BUNDLE)/Contents/Info.plist"; \
 cp "$(ICNS)" "$(BUNDLE)/Contents/Resources/AppIcon.icns"; \
 plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(BUNDLE)/Contents/Info.plist"; \
