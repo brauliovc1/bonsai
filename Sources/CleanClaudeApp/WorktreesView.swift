@@ -121,7 +121,13 @@ struct WorktreesView: View {
     @ViewBuilder
     private var emptyState: some View {
         if model.groups.isEmpty, !model.app.isScanning {
-            if model.app.roots.isEmpty, model.app.problem == nil, model.app.lastScanAt != nil {
+            if model.app.problem != nil {
+                // The banner says why; "no folders to scan" here would contradict it.
+                EmptyState(
+                    systemImage: "exclamationmark.triangle", headline: "Bonsai can't scan right now",
+                    line: "The banner above says why. Bonsai scans again once it's fixed, or press ⌘R."
+                )
+            } else if model.app.roots.isEmpty, model.app.lastScanAt != nil {
                 EmptyState(
                     systemImage: "folder.badge.plus", headline: "Choose where your code lives",
                     line: "Bonsai looks for worktrees inside the folders you add in Settings.",
