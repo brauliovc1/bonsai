@@ -107,7 +107,7 @@ fi; \
 rm -f "$$out"
 endef
 
-.PHONY: app run install test clean root version-check signing-check universal dmg cli-zip checksums dist icon
+.PHONY: app run install test clean root version-check signing-check xcode-check universal dmg cli-zip checksums dist icon
 
 root:
 	@test -n "$(ROOT)" && test -f "$(ROOT)/Package.swift" && test -f "$(ROOT)/Resources/Info.plist" || \
@@ -134,9 +134,28 @@ signing-check:
 			fi;; \
 	esac
 
+# Building the app needs the Xcode app, 26 or later, not only the Command Line Tools: SwiftUI's macros (@State,
+# #Preview) and actool, which compiles the asset catalog, come only with Xcode, and the macOS 26 look needs its SDK.
+# Checked first, so a missing or old Xcode is three clear lines instead of pages of compiler errors.
+xcode-check:
+	@xcrun --find actool > /dev/null 2>&1 || { \
+		echo "error: building Bonsai needs the Xcode app, not only the Command Line Tools (selected: $$(xcode-select -p 2>/dev/null))."; \
+		echo "  Install Xcode 26 or later from the App Store, open it once, then run:"; \
+		echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+		exit 1; \
+	}; \
+	sdk="$$(xcrun --sdk macosx --show-sdk-version 2>/dev/null)"; \
+	case "$${sdk%%.*}" in \
+		""|[0-9]|1[0-9]|2[0-5]) \
+			echo "error: building Bonsai needs Xcode 26 or later; the selected Xcode has the macOS $${sdk:-(unknown)} SDK."; \
+			echo "  Install a newer Xcode from the App Store, open it once, then run:"; \
+			echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+			exit 1;; \
+	esac
+
 # Release build of the app for this Mac's architecture, wrapped in a signed bundle (ad-hoc unless SIGN_IDENTITY says
 # otherwise).
-app: root version-check
+app: root version-check xcode-check
 	swift build --package-path "$(ROOT)" -c release --product $(APP_PRODUCT)
 	@set -e; bin="$$(swift build --package-path "$(ROOT)" -c release --show-bin-path)"; $(bundle_app)
 
@@ -186,7 +205,7 @@ icon: root
 	echo "Wrote $(ICNS)"
 
 # The app and the CLI built for both architectures: build/$(APP_NAME).app and build/cli/$(CLI), signed.
-universal: root version-check signing-check
+universal: root version-check signing-check xcode-check
 	$(UNIVERSAL_BUILD) --product $(APP_PRODUCT)
 	$(UNIVERSAL_BUILD) --product $(CLI)
 	@set -e; \

@@ -134,7 +134,7 @@ Every command that deletes only prints what it would do until you add `--yes`. `
 
 **The command only.** Unzip `bonsai-<version>-macos.zip` from the same page and put `bonsai` on your `PATH`. It is notarized too; the first run checks that with Apple, so it needs to be online once.
 
-**Build from source** (Xcode 16 or later):
+**Build from source.** This needs the Xcode app, version 26 or later; Apple's Command Line Tools alone can't build Bonsai. Open Xcode once after installing it, then:
 
 ```bash
 git clone https://github.com/brauliovc1/bonsai.git
