@@ -9,14 +9,12 @@ struct ProblemBanner: View {
 
     var body: some View {
         let problem = ProblemText(text)
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Palette.red)
-                .imageScale(.large)
+        HStack(alignment: .center, spacing: 14) {
+            IconTile(systemImage: "exclamationmark.triangle.fill", tone: .red, size: 36)
             // A width from the HStack, then up to three lines: a fixedSize text here is measured at no width and
             // makes the screen thousands of points tall (see MessageBar).
             VStack(alignment: .leading, spacing: 3) {
-                Text(problem.title).font(.headline)
+                Text(problem.title).font(BonsaiFont.display(16))
                 Text(problem.detail)
                     .foregroundStyle(Palette.secondaryText)
                     .textSelection(.enabled)
@@ -25,12 +23,13 @@ struct ProblemBanner: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let file = problem.file {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    .glassButton()
             }
         }
         .font(.callout)
         .padding(14)
-        .background(Palette.tint(.red), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.color(.red).opacity(0.25)))
+        .background(Palette.tint(.red), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.color(.red).opacity(0.25)))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)

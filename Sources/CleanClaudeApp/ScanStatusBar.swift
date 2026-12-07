@@ -2,7 +2,8 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The strip under a table: scan state, scan issues, and how many rows are shown.
+/// The glass bar floating over the bottom of the Worktrees list: scan state, scan issues, how many rows are shown and
+/// the free space.
 struct ScanStatusBar: View {
     let app: AppModel
     let shown: Int
@@ -10,7 +11,7 @@ struct ScanStatusBar: View {
     @State private var showingIssues = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        FloatingBar {
             if app.isScanning {
                 ProgressView().controlSize(.small)
             }
@@ -24,11 +25,9 @@ struct ScanStatusBar: View {
             Text(shown == total ? DisplayText.worktrees(total) : "\(shown) of \(DisplayText.worktrees(total))")
             Text("\(DisplayText.bytes(app.disk.freeBytes)) free")
                 .monospacedDigit()
+                .padding(.trailing, 8)
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .foregroundStyle(Palette.secondaryText)
     }
 
     private var issueList: some View {

@@ -1,9 +1,10 @@
 import CleanAppModel
 import SwiftUI
 
-/// The Overview (PLAN §8.3), led by what Bonsai can free: that one number as the hero with the one button that
-/// starts the cleanup, the disk as a bar split by category, then a row per category with something to free (largest
-/// first; each row's swatch is its segment in the bar), one line for the empty categories, and the auto clean row.
+/// The Overview (PLAN §8.3), led by what Bonsai can free. The tree is the hero: one pad of foliage per category, sized
+/// by what it can free, with the total in large type beside it and the one button that starts the cleanup. Under it the
+/// disk as a bar, a row per category with something to free (largest first), one line for the empty categories, and the
+/// auto clean row. A narrow window stacks the tree above the number.
 struct OverviewView: View {
     let model: OverviewModel
     let settings: SettingsModel
@@ -14,13 +15,14 @@ struct OverviewView: View {
             LaunchNoticeBanner(app: model.app)
             ScrollView {
                 content
-                    .padding(.horizontal, 32)
-                    .padding(.top, 28)
-                    .padding(.bottom, 24)
-                    .frame(maxWidth: 920, alignment: .leading)
+                    .padding(.horizontal, 36)
+                    .padding(.top, 12)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 1000, alignment: .leading)
                     .frame(maxWidth: .infinity)
             }
         }
+        .gardenBackground()
         .navigationTitle("Overview")
         .toolbar {
             ToolbarItem {
@@ -43,7 +45,18 @@ struct OverviewView: View {
             if needsFolders {
                 WelcomeCard(settings: settings)
             } else {
-                hero
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 34) {
+                        tree(height: 330)
+                        heroText
+                            .frame(minWidth: 380, alignment: .leading)
+                    }
+                    VStack(alignment: .leading, spacing: 18) {
+                        tree(height: 250)
+                            .frame(maxWidth: .infinity)
+                        heroText
+                    }
+                }
             }
             if let space = model.space {
                 VStack(alignment: .leading, spacing: 10) {
@@ -66,75 +79,94 @@ struct OverviewView: View {
 
     // MARK: - Hero
 
+    private func tree(height: CGFloat) -> some View {
+        BonsaiTree(pads: BonsaiTree.pads(model.summary), height: height) { category in
+            model.open(category)
+        }
+    }
+
     @ViewBuilder
-    private var hero: some View {
+    private var heroText: some View {
         let cards = model.cards
-        HStack(alignment: .bottom, spacing: 24) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(cards.isEmpty ? "Disk space" : "Ready to free")
-                    .font(.headline)
-                    .foregroundStyle(Palette.secondaryText)
-                if cards.isEmpty, model.measuringText == nil {
-                    HStack(spacing: 10) {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.green)
-                        Text("All tidy")
-                    }
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                } else {
-                    Text(DisplayText.bytes(model.summary.totalBytes))
-                        .font(.system(size: 52, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.green)
-                        .contentTransition(.numericText())
-                }
-                heroLine
+        let tidy = cards.isEmpty && model.measuringText == nil
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tidy ? "All pruned" : "Ready to prune")
+                .font(BonsaiFont.display(18, weight: .medium))
+                .foregroundStyle(Palette.secondaryText)
+            if tidy {
+                Text("Nothing to free")
+                    .font(BonsaiFont.display(44))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            } else {
+                Text(DisplayText.bytes(model.summary.totalBytes))
+                    .font(BonsaiFont.hero)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.jadeText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText(value: Double(model.summary.totalBytes)))
+                    .animation(.snappy, value: model.summary.totalBytes)
             }
-            Spacer(minLength: 16)
+            heroLine
             if let first = cards.first {
-                Button { model.open(first.category) } label: {
-                    Label("Review and clean", systemImage: "leaf")
-                        .padding(.horizontal, 6)
+                HStack(spacing: 12) {
+                    Button { model.open(first.category) } label: {
+                        Label("Review and clean", systemImage: "scissors")
+                            .font(.headline)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                    }
+                    .prominentButton()
+                    .controlSize(.extraLarge)
+                    .keyboardShortcut(.defaultAction)
+                    .help("Start with \(first.title), the largest. You confirm before anything is deleted.")
+                    Text("Starts with \(first.title)")
+                        .font(.callout)
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(Palette.green)
-                .keyboardShortcut(.defaultAction)
-                .help("Start with \(first.title), the largest. You confirm before anything is deleted.")
-                .padding(.bottom, 6)
+                .padding(.top, 12)
             }
         }
     }
 
-    /// One calm sentence under the number: why it is safe, or what is still being measured.
+    /// One calm sentence under the number: the result and why it is safe, or what is still being measured.
     @ViewBuilder
     private var heroLine: some View {
         if let measuring = model.measuringText {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(measuring)
             }
-            .font(.callout)
+            .font(.title3)
             .foregroundStyle(Palette.secondaryText)
         } else if model.cards.isEmpty {
             Text("Bonsai found nothing it can free right now. It looks again after every scan.")
-                .font(.callout)
+                .font(.title3)
                 .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(outcomeLine)
-                .font(.callout)
-                .foregroundStyle(Palette.secondaryText)
-                .help(SizeText.estimateHelp)
+            VStack(alignment: .leading, spacing: 6) {
+                if let outcome = outcomeLine {
+                    Text(outcome)
+                        .font(.title3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(SizeText.estimateHelp)
+                }
+                Label("Every item passed Bonsai's safety checks", systemImage: "checkmark.shield")
+                    .font(.callout)
+                    .foregroundStyle(Palette.secondaryText)
+            }
         }
     }
 
-    /// "Takes Macintosh HD from 64.6 GB to 85.3 GB free. Every item passed Bonsai's safety checks.": the result,
-    /// then why it is safe.
-    private var outcomeLine: String {
-        let safe = "Every item passed Bonsai's safety checks."
-        guard let space = model.space, space.canFreeBytes > 0 else { return safe }
+    /// "Takes Macintosh HD from 64.6 GB to 85.3 GB free."
+    private var outcomeLine: String? {
+        guard let space = model.space, space.canFreeBytes > 0 else { return nil }
         let disk = model.disk.volumeName ?? "the disk"
         let after = space.freeBytes + space.canFreeBytes
-        return "Takes \(disk) from \(DisplayText.bytes(space.freeBytes)) to \(DisplayText.bytes(after)) free. \(safe)"
+        return "Takes \(disk) from \(DisplayText.bytes(space.freeBytes)) to \(DisplayText.bytes(after)) free."
     }
 
     // MARK: - Bar and legend
@@ -146,8 +178,8 @@ struct OverviewView: View {
     }
 
     private func legend(_ space: SpaceBreakdown) -> some View {
-        HStack(spacing: 16) {
-            LegendDot(color: Palette.level(model.level), text: "\(DisplayText.bytes(space.usedBytes)) used")
+        HStack(spacing: 18) {
+            LegendDot(color: Palette.level(model.level), text: "\(DisplayText.bytes(space.usedBytes - space.canFreeBytes)) stays")
             if space.canFreeBytes > 0 {
                 LegendDot(color: Palette.moss(0), text: "\(DisplayText.bytes(space.canFreeBytes)) can go")
             }
@@ -184,29 +216,24 @@ struct OverviewView: View {
     private var categories: some View {
         let cards = model.cards
         if !cards.isEmpty {
-            let total = Double(max(model.summary.totalBytes, 1))
             VStack(spacing: 0) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     if index > 0 {
-                        Divider().padding(.leading, 60)
+                        Divider().padding(.leading, 74)
                     }
                     CategoryRow(
                         systemImage: card.category.systemImage,
                         title: card.title,
                         detail: shortDetail(card),
                         safety: safety(card.category),
-                        sizeText: card.sizeText,
-                        share: Double(card.bytes) / total,
-                        swatch: Palette.moss(index)
+                        sizeText: card.sizeText
                     ) {
                         model.open(card.category)
                     }
                 }
             }
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.stroke))
-            .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .cardSurface()
         }
     }
 

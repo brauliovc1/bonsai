@@ -10,7 +10,7 @@ struct ProjectsFooter: View {
     @State private var showingProblems = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        FloatingBar {
             if model.isScanning {
                 ProgressView().controlSize(.small)
                 Text(Self.progressText(model))
@@ -22,7 +22,7 @@ struct ProjectsFooter: View {
             if !model.problems.isEmpty {
                 Button("\(DisplayText.folders(model.problems.count)) couldn't be checked") { showingProblems = true }
                     .buttonStyle(.link)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(Palette.orange)
                     .help(model.problems.joined(separator: "\n"))
                     .popover(isPresented: $showingProblems) { problemList }
             }
@@ -31,7 +31,7 @@ struct ProjectsFooter: View {
                     Text(leftOut).lineLimit(1).truncationMode(.tail)
                 }
                 .buttonStyle(.link)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Palette.jadeText)
                 .help("Claude and Cursor worktrees are better removed whole on the Worktrees screen")
             }
             Spacer()
@@ -41,11 +41,9 @@ struct ProjectsFooter: View {
                     + "Worktrees that can be removed whole are left out: Worktrees counts them, folders and all.")
             Text("All: \(DisplayText.bytes(model.allTotal.bytes)) in \(DisplayText.projects(model.allTotal.count))")
                 .monospacedDigit()
+                .padding(.trailing, 8)
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .foregroundStyle(Palette.secondaryText)
     }
 
     private var problemList: some View {

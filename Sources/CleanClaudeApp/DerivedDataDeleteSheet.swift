@@ -25,8 +25,10 @@ struct DerivedDataDeleteSheet: View {
 
     private func confirmPage(_ confirmation: DerivedDataConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(confirmation.allowed.isEmpty ? "Nothing can be deleted" : "\(confirmation.deleteButtonTitle)?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "hammer", tone: confirmation.allowed.isEmpty ? .orange : .green,
+                title: confirmation.allowed.isEmpty ? "Nothing can be deleted" : "\(confirmation.deleteButtonTitle)?"
+            )
             if let refusal = confirmation.refusal {
                 ProblemBanner(text: "The DerivedData folder is refused: \(refusal)")
             }
@@ -38,7 +40,7 @@ struct DerivedDataDeleteSheet: View {
                     if !confirmation.blocked.isEmpty {
                         Text("Left alone").font(.headline).padding(.top, 4)
                         ForEach(confirmation.blocked) { item in
-                            FolderItemView(item: item).foregroundStyle(.secondary).opacity(0.85)
+                            FolderItemView(item: item).foregroundStyle(Palette.secondaryText).opacity(0.85)
                         }
                     }
                 }
@@ -55,7 +57,7 @@ struct DerivedDataDeleteSheet: View {
                         .fontWeight(.semibold)
                 }
                 Text(DerivedDataConfirmation.permanentLine)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             buttons(confirmation)
         }
@@ -65,7 +67,7 @@ struct DerivedDataDeleteSheet: View {
         HStack {
             if model.isDeleting {
                 ProgressView().controlSize(.small)
-                Text("Deleting…").foregroundStyle(.secondary)
+                Text("Deleting…").foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             Button("Cancel", role: .cancel) { model.dismissDelete() }
@@ -76,8 +78,7 @@ struct DerivedDataDeleteSheet: View {
                 Button(confirmation.deleteButtonTitle, role: .destructive) {
                     Task { await model.confirmDelete(confirmation) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(model.isDeleting || model.app.isCleaningUp)
             }
         }
@@ -85,14 +86,14 @@ struct DerivedDataDeleteSheet: View {
 
     private func resultPage(_ report: DerivedDataCleanupReport) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(report.summary).font(.title2.weight(.semibold))
+            ResultHeader(summary: report.summary, freedBytes: report.measuredFreedBytes, succeeded: report.deletedCount > 0)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(report.outcomes) { outcome in
                         OutcomeView(outcome: outcome)
                     }
                     ForEach(report.warnings, id: \.self) { warning in
-                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.orange)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,10 +101,11 @@ struct DerivedDataDeleteSheet: View {
             Divider()
             Text("Freed space is measured from the disk, so it can be lower than the estimate.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             HStack {
                 Spacer()
                 Button("Done") { model.dismissDelete() }
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -125,11 +127,11 @@ private struct FolderItemView: View {
                 Label(reason, systemImage: "nosign")
             } else if let project = item.workspacePath {
                 Label("Its project is gone: \(project)", systemImage: "questionmark.folder")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Text(item.folder)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -155,7 +157,7 @@ private struct OutcomeView: View {
     private var detail: String {
         switch outcome.status {
         case .deleted(let freed):
-            "Deleted. Freed \(DisplayText.bytes(freed)) (estimate \(DisplayText.bytes(outcome.item.bytes)))."
+            FreedText.line("Deleted", freed: freed, estimate: outcome.item.bytes)
         case .refused(let why): "Refused, left alone: \(why)"
         case .failed(let message): "Failed: \(message)"
         }

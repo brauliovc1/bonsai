@@ -11,20 +11,35 @@ struct RecentlyRemovedView: View {
                 ProblemBanner(text: error)
             }
             if model.rows.isEmpty, model.logError == nil {
-                ContentUnavailableView {
-                    Label("Nothing removed yet", systemImage: "clock.arrow.circlepath")
-                } description: {
-                    Text("Every cleanup is written here with what it freed. Removed worktrees keep their branch, "
-                        + "so you can bring them back from this list.")
+                // In a scroll view: a detail with none (on macOS 27) left the sidebar's list blank.
+                ScrollView {
+                    EmptyState(
+                        picture: .tidyTree, headline: "Nothing removed yet",
+                        line: "Every cleanup is written here with what it freed. Removed worktrees keep their branch, "
+                            + "so you can bring them back from this list."
+                    )
+                    .containerRelativeFrame([.horizontal, .vertical])
                 }
             } else {
+                PageHeader(
+                    title: "Recently removed",
+                    subtitle: "Every cleanup, newest first. Removed worktrees keep their branch, so they can come back."
+                )
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 14)
                 table
+                    .scrollContentBackground(.hidden)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .cardSurface(cornerRadius: 16)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
             }
             if let message = model.message {
-                Divider()
                 MessageBar(message: message) { model.message = nil }
             }
         }
+        .gardenBackground()
         .navigationTitle("Recently removed")
     }
 
@@ -49,7 +64,7 @@ struct RecentlyRemovedView: View {
             }
             .width(min: 110, ideal: 170, max: 260)
             TableColumn("Path") { row in
-                Text(row.path)
+                Text(TildePathText.short(URL(fileURLWithPath: row.path)))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(row.notesHelp)
@@ -59,7 +74,7 @@ struct RecentlyRemovedView: View {
             }
             .width(min: 80, ideal: 120, max: 220)
             TableColumn("Freed") { row in
-                Text(row.freedText).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
+                Text(row.freedText).font(BonsaiFont.listNumber).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(min: 60, ideal: 72, max: 100)
             TableColumn("") { row in
@@ -86,11 +101,13 @@ struct RecentlyRemovedView: View {
             ProgressView().controlSize(.small)
         } else if row.isRestorable {
             Button("Restore") { Task { await model.restore(row.id) } }
+                .glassButton()
+                .controlSize(.small)
                 .help("git worktree add from the kept branch; dependencies are not reinstalled")
                 .disabled(model.restoringID != nil || model.app.isCleaningUp)
         } else if let restoredAt = row.restoredAt {
             Text("Restored \(restoredAt, format: .dateTime.month(.abbreviated).day())")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
     }
 }
@@ -101,9 +118,9 @@ private struct MessageBar: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(message.isError ? .red : .green)
+        FloatingBar {
+            Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "leaf.fill")
+                .foregroundStyle(message.isError ? Palette.red : Palette.jadeText)
             // A width from the HStack, then up to four lines: a fixedSize text next to a Spacer would be
             // measured at no width and make the whole screen thousands of points tall.
             Text(message.text)
@@ -111,7 +128,7 @@ private struct MessageBar: View {
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Dismiss", action: dismiss)
+                .glassButton()
         }
-        .padding(10)
     }
 }

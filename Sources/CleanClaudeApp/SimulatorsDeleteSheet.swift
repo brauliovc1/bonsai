@@ -24,8 +24,10 @@ struct SimulatorsDeleteSheet: View {
 
     private func confirmPage(_ confirmation: SimulatorsConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(confirmation.devices.isEmpty ? "Nothing to delete" : "Delete the unavailable simulators?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "iphone", tone: confirmation.devices.isEmpty ? .grey : .green,
+                title: confirmation.devices.isEmpty ? "Nothing to delete" : "Delete the unavailable simulators?"
+            )
             Text("This runs")
             Text(SimulatorsConfirmation.command)
                 .font(.system(.title3, design: .monospaced))
@@ -33,7 +35,7 @@ struct SimulatorsDeleteSheet: View {
             if let line = confirmation.commandLine {
                 Text(line)
                     .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .textSelection(.enabled)
             }
             ScrollView {
@@ -42,29 +44,29 @@ struct SimulatorsDeleteSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(device.name).fontWeight(.semibold)
-                                Text(device.runtimeName).foregroundStyle(.secondary)
+                                Text(device.runtimeName).foregroundStyle(Palette.secondaryText)
                                 Spacer()
                                 Text(DisplayText.bytes(device.sizeBytes)).monospacedDigit()
                             }
-                            Text(device.udid).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(device.udid).font(.caption).foregroundStyle(Palette.secondaryText).textSelection(.enabled)
                         }
                     }
                     if !confirmation.devices.isEmpty {
                         Text("About \(DisplayText.bytes(confirmation.estimatedBytes)) in total.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                     }
-                    Text(SimulatorsConfirmation.keepsLine).foregroundStyle(.secondary)
+                    Text(SimulatorsConfirmation.keepsLine).foregroundStyle(Palette.secondaryText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
             if confirmation.report.state != .available, let blocker = confirmation.blocker {
-                Label(blocker, systemImage: "nosign").foregroundStyle(.red)
+                Label(blocker, systemImage: "nosign").foregroundStyle(Palette.red)
             }
             HStack {
                 if model.isDeletingDevices {
                     ProgressView().controlSize(.small)
-                    Text("Deleting…").foregroundStyle(.secondary)
+                    Text("Deleting…").foregroundStyle(Palette.secondaryText)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { model.dismissSimulatorsDelete() }
@@ -75,8 +77,7 @@ struct SimulatorsDeleteSheet: View {
                     Button("Delete unavailable", role: .destructive) {
                         Task { await model.confirmSimulatorsDelete(confirmation) }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .prominentButton(tint: Palette.emberFill)
                     .disabled(model.isDeletingDevices || model.app.isCleaningUp)
                 }
             }

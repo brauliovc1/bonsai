@@ -13,15 +13,15 @@ struct MenuHeader: View {
             BonsaiMark()
                 .frame(width: 18, height: 18)
             Text(AppInfo.name)
-                .font(.headline)
+                .font(BonsaiFont.display(16))
             Spacer(minLength: 8)
             if let testMode = app.testModeText {
                 Text("Test mode")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.orange)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(.orange.opacity(0.15), in: Capsule())
+                    .background(Palette.tint(.orange), in: Capsule())
                     .help(testMode)
             }
             if app.isScanning {
@@ -45,13 +45,13 @@ struct MenuHeader: View {
     }
 }
 
-/// The bonsai glyph in the app icon's colours: blue pot, brown trunk, green foliage.
+/// The bonsai glyph in the app icon's colours: a celadon pot, bark, jade foliage.
 struct BonsaiMark: View {
     var body: some View {
         ZStack {
-            BonsaiPart(part: .pot).fill(Color(red: 0.29, green: 0.44, blue: 0.59))
-            BonsaiPart(part: .trunk).fill(Color(red: 0.53, green: 0.38, blue: 0.25))
-            BonsaiPart(part: .foliage).fill(Color(red: 0.31, green: 0.62, blue: 0.27))
+            BonsaiPart(part: .pot).fill(Palette.glazeBottom)
+            BonsaiPart(part: .trunk).fill(Palette.bark)
+            BonsaiPart(part: .foliage).fill(Palette.leaf)
         }
         .accessibilityHidden(true)
     }

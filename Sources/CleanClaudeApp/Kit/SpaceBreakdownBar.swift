@@ -1,9 +1,9 @@
 import CleanAppModel
 import SwiftUI
 
-/// The disk as one bar: used space that stays (slate, orange or red by the level rule), then one green segment per
-/// category Bonsai can free (largest first, each a lighter green), then free space. The category rows below use
-/// the same greens as their swatches, so the bar needs no legend of its own.
+/// The disk as one bar: used space that stays (sage, persimmon or ember by the level rule), then one jade segment per
+/// category Bonsai can free (largest first, each a lighter jade), then free space. Rounded ends and small gaps keep the
+/// three parts apart.
 struct SpaceBreakdownBar: View {
     struct Segment: Identifiable {
         let id: String
@@ -17,24 +17,25 @@ struct SpaceBreakdownBar: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
+            let gap: CGFloat = 3
+            let width = proxy.size.width - gap * 2
             let total = Double(space.totalBytes)
-            HStack(spacing: 0) {
-                Rectangle().fill(Palette.level(level))
-                    .frame(width: width * space.usedFraction)
-                ForEach(segments) { segment in
-                    Rectangle().fill(segment.color)
-                        .frame(width: max(width * Double(segment.bytes) / total, 2))
-                        .overlay(alignment: .leading) {
-                            // A hairline between greens, so neighbours of a similar shade stay apart.
-                            Rectangle().fill(.background.opacity(0.55)).frame(width: 1)
+            HStack(spacing: gap) {
+                Capsule().fill(Palette.level(level))
+                    .frame(width: max(width * space.usedFraction, 6))
+                if !segments.isEmpty {
+                    HStack(spacing: 1.5) {
+                        ForEach(segments) { segment in
+                            Rectangle().fill(segment.color)
+                                .frame(width: max(width * Double(segment.bytes) / total - 1.5, 2))
                         }
+                    }
+                    .clipShape(Capsule())
                 }
-                Rectangle().fill(Palette.track)
+                Capsule().fill(Palette.track)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 5))
         }
-        .frame(height: 14)
+        .frame(height: 12)
         .accessibilityElement()
         .accessibilityLabel("Disk")
         .accessibilityValue("\(space.usedText), \(space.canFreeText), \(space.freeText)")

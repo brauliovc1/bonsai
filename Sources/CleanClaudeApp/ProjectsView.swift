@@ -2,9 +2,10 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The Project folders screen: every checkout's light-clean folders (node_modules, .next, build…), grouped by
-/// repo, filtered to the projects idle at least the threshold or all of them, with "Select all idle" and
-/// "Clean selected…". Claude and Cursor worktrees are only counted in the footer.
+/// The Project folders screen: what the idle projects' folders add up to as the headline, with "Select all idle" and
+/// "Clean selected…"; the filter (idle at least the threshold, or all); every checkout's light-clean folders
+/// (node_modules, .next, build…) grouped by repo in a table on a card. Claude and Cursor worktrees are only counted in
+/// the bar at the bottom.
 struct ProjectsView: View {
     @Bindable var model: ProjectsModel
     let navigation: NavigationModel
@@ -15,16 +16,69 @@ struct ProjectsView: View {
             if let problem = model.app.problem {
                 ProblemBanner(text: problem)
             }
+            header
             table
-            Divider()
+                .scrollContentBackground(.hidden)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .cardSurface(cornerRadius: 16)
+                .padding(.horizontal, 16)
             ProjectsFooter(model: model) { navigation.show(.worktrees) }
         }
+        .gardenBackground()
         .navigationTitle("Project folders")
         .toolbar { toolbar }
         .sheet(isPresented: $model.isShowingCleanSheet, onDismiss: { model.dismissClean() }) {
             ProjectsCleanSheet(model: model)
         }
         .task { await model.loadIfNeeded() }
+    }
+
+    private var header: some View {
+        let idle = model.idleTotal
+        return VStack(alignment: .leading, spacing: 14) {
+            PageHeader(
+                title: idle.count > 0 ? "\(DisplayText.bytes(idle.bytes)) to clean" : "Nothing idle to clean",
+                subtitle: idle.count > 0
+                    ? "Dependency and build folders of \(DisplayText.projects(idle.count)) idle \(model.threshold)+ days. Reinstall anytime."
+                    : "No project with folders to delete has been idle \(model.threshold) days or more."
+            ) {
+                HStack(spacing: 10) {
+                    Button("Select all idle") { model.selectAllIdle() }
+                        .glassButton()
+                        .help("Select every project ready to clean: idle \(model.threshold)+ days, nothing running inside, "
+                            + "not a worktree that can be removed whole")
+                        .disabled(idle.count == 0)
+                    let selected = model.selectedRows.count
+                    Button {
+                        // Nothing selected: the button means every project ready to clean, as "Select all idle" picks.
+                        if selected == 0 { model.selectAllIdle() }
+                        Task { await model.beginClean() }
+                    } label: {
+                        Label(selected > 0 ? "Clean \(selected) selected…" : "Clean all idle…", systemImage: "scissors")
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                    }
+                    .prominentButton()
+                    .help(selected > 0
+                        ? "Delete the selected projects' dependency and build folders (you confirm first)"
+                        : "Delete the dependency and build folders of every project ready to clean (you confirm first)")
+                    .disabled(selected > 0 ? !model.canClean : idle.count == 0 || model.app.isCleaningUp)
+                }
+                .controlSize(.large)
+            }
+            Picker("Show", selection: $model.filter) {
+                ForEach(ProjectsModel.Filter.allCases) { filter in
+                    Text(model.filterTitle(filter)).tag(filter)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Projects idle at least the threshold in Settings, or all of them")
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
     }
 
     private var table: some View {
@@ -79,21 +133,18 @@ struct ProjectsView: View {
                 ProgressView(ProjectsFooter.progressText(model))
             }
         } else if model.allRows.isEmpty {
-            ContentUnavailableView(
-                "No project folders found",
-                systemImage: "cube.box",
-                description: Text("No checkout under the scan roots has node_modules, build output or other folders "
-                    + "that light clean can delete.")
+            EmptyState(
+                picture: .tidyTree, headline: "No project folders",
+                line: "No checkout under the scan roots has node_modules, build output or other folders that light "
+                    + "clean can delete."
             )
         } else if model.rows.isEmpty {
-            ContentUnavailableView {
-                Label("Nothing idle", systemImage: "checkmark.circle")
-            } description: {
-                Text("No project with folders to delete has been idle \(model.threshold) days or more. "
-                    + "All shows the other \(DisplayText.projects(model.allRows.count)).")
-            } actions: {
-                Button("Show All") { model.filter = .all }
-            }
+            EmptyState(
+                picture: .tidyTree, headline: "Nothing idle",
+                line: "No project with folders to delete has been idle \(model.threshold) days or more. "
+                    + "All shows the other \(DisplayText.projects(model.allRows.count)).",
+                actionTitle: "Show all"
+            ) { model.filter = .all }
         }
     }
 
@@ -140,30 +191,12 @@ struct ProjectsView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+        ToolbarItem {
             Button { Task { await model.refreshAll() } } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
             .help("Scan the worktrees and measure the project folders again")
             .disabled(model.isScanning || model.app.isScanning)
-            Picker("Show", selection: $model.filter) {
-                ForEach(ProjectsModel.Filter.allCases) { filter in
-                    Text(model.filterTitle(filter)).tag(filter)
-                }
-            }
-            .pickerStyle(.segmented)
-            .help("Projects idle at least the threshold in Settings, or all of them")
-            Button { model.selectAllIdle() } label: {
-                Label("Select all idle", systemImage: "checklist")
-            }
-            .help("Select every project ready to clean: idle \(model.threshold)+ days, nothing running inside, not a "
-                + "worktree that can be removed whole")
-            .disabled(model.idleTotal.count == 0)
-            Button { Task { await model.beginClean() } } label: {
-                Label("Clean selected…", systemImage: "paintbrush")
-            }
-            .help("Delete the selected projects' dependency and build folders (you confirm first)")
-            .disabled(!model.canClean)
         }
     }
 }

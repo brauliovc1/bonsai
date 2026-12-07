@@ -25,16 +25,16 @@ struct RepoGroupHeader: View {
             .help(expanded ? "Hide this repo's worktrees" : "Show this repo's worktrees")
             .accessibilityLabel(expanded ? "Collapse \(group.name)" : "Expand \(group.name)")
             Image(systemName: "folder.fill")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text(group.name)
-                .font(.headline)
+                .font(BonsaiFont.section)
                 .lineLimit(1)
                 .layoutPriority(2)
             canGoText(removable)
                 .lineLimit(1)
                 .layoutPriority(1)
             Text(folderFacts)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Palette.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 8)
@@ -46,13 +46,16 @@ struct RepoGroupHeader: View {
             }
             if !removable.isEmpty {
                 Button("Remove \(removable.count)") { Task { await model.removeAll(in: group) } }
+                    .glassButton()
                     .help(removeAllHelp(removable))
                     .disabled(model.app.isCleaningUp)
             }
         }
         .monospacedDigit()
         .controlSize(.small)
-        .padding(.vertical, 5)
+        .padding(.leading, 4)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
         .help("\(group.folderText)\n\(group.headerDetail)\n\(WorktreeStatusText.repoFolderSentence)")
     }
 
@@ -64,7 +67,7 @@ struct RepoGroupHeader: View {
         }
         let bytes = removable.compactMap(\.sizeBytes).reduce(0, +)
         let count = removable.count == shown ? "\(removable.count) can go" : "\(removable.count) of \(shown) can go"
-        return Text("\(count) · \(DisplayText.bytes(bytes))").foregroundStyle(Palette.color(.green))
+        return Text("\(count) · \(DisplayText.bytes(bytes))").fontWeight(.medium).foregroundStyle(Palette.jadeText)
     }
 
     /// "repo folder 896 MB · last commit 8 weeks ago".

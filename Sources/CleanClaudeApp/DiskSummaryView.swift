@@ -12,16 +12,16 @@ struct DiskSummaryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(DisplayText.bytes(disk.freeBytes))
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
+                    .font(BonsaiFont.display(20))
                     .foregroundStyle(tint)
                 if disk.freeBytes != nil {
-                    Text("free").foregroundStyle(.secondary)
+                    Text("free").foregroundStyle(Palette.secondaryText)
                 }
                 Spacer(minLength: 8)
                 if let total = disk.totalBytes {
                     Text("of \(FreeSpaceText.label(total))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
             .monospacedDigit()
@@ -30,11 +30,11 @@ struct DiskSummaryView: View {
                 .padding(.top, 6)
             HStack {
                 Text(disk.volumeName ?? "")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
                 Text(fullness)
-                    .foregroundStyle(isLow ? tint : .secondary)
+                    .foregroundStyle(isLow ? tint : Palette.secondaryText)
                     .monospacedDigit()
             }
             .font(.caption)
@@ -54,8 +54,8 @@ struct DiskSummaryView: View {
 
     private var tint: Color {
         switch level {
-        case .low: .orange
-        case .veryLow: .red
+        case .low: Palette.orange
+        case .veryLow: Palette.red
         case .normal, .unknown: .primary
         }
     }

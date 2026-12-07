@@ -27,23 +27,21 @@ struct ProjectsCleanSheet: View {
 
     private func confirmPage(_ confirmation: ProjectsConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(confirmation.title).font(.title2.weight(.semibold))
-                if !confirmation.cleanable.isEmpty {
-                    Text(confirmation.summary).foregroundStyle(.secondary)
-                }
-            }
+            SheetTitle(
+                systemImage: "folder", tone: confirmation.cleanable.isEmpty ? .orange : .green, title: confirmation.title,
+                subtitle: confirmation.cleanable.isEmpty ? nil : confirmation.summary
+            )
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(confirmation.ready) { item in
-                        ProjectCleanItemView(item: item)
+                        SheetItem { ProjectCleanItemView(item: item) }
                     }
                     if !confirmation.changed.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Changed since you selected it").font(.headline)
                             Text("Select all idle picked these, but they are no longer idle \(model.threshold) days. "
                                 + "Nothing is deleted here unless you tick it.")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.secondaryText)
                         }
                         .padding(.top, 4)
                         ForEach(confirmation.changed) { item in
@@ -69,7 +67,7 @@ struct ProjectsCleanSheet: View {
             }
             Divider()
             if !confirmation.cleanable.isEmpty {
-                Text(LightCleanConfirmation.permanentLine).foregroundStyle(.secondary)
+                Text(LightCleanConfirmation.permanentLine).foregroundStyle(Palette.secondaryText)
             }
             buttons(confirmation)
         }
@@ -80,7 +78,7 @@ struct ProjectsCleanSheet: View {
             if model.isCleaning {
                 ProgressView().controlSize(.small)
                 Text("Cleaning \(min(model.cleansDone + 1, confirmation.cleanable.count)) of \(confirmation.cleanable.count)…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             Button("Cancel", role: .cancel) { model.dismissClean() }
@@ -91,8 +89,7 @@ struct ProjectsCleanSheet: View {
                 Button(confirmation.deleteButtonTitle, role: .destructive) {
                     Task { await model.cleanSelected(confirmation) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(model.isCleaning || model.app.isCleaningUp)
             }
         }
@@ -109,7 +106,7 @@ private struct ProjectItemHeader: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.name).fontWeight(.semibold)
                 if item.repoName != item.name {
-                    Text(item.repoName).foregroundStyle(.secondary)
+                    Text(item.repoName).foregroundStyle(Palette.secondaryText)
                 }
                 Badge(kind: item.worktree.kind)
                 Spacer()
@@ -119,7 +116,7 @@ private struct ProjectItemHeader: View {
             }
             Text(item.worktree.path)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -136,7 +133,7 @@ private struct ProjectCleanItemView: View {
             ProjectItemHeader(item: item, sizeText: DisplayText.bytes(item.estimatedBytes))
             if let note = item.idleNote {
                 Label(note, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.orange)
             }
             ForEach(item.candidates, id: \.relativePath) { candidate in
                 HStack(alignment: .firstTextBaseline) {
@@ -150,12 +147,12 @@ private struct ProjectCleanItemView: View {
             if !item.rebuildLines.isEmpty {
                 Label("To get them back: " + item.rebuildLines.joined(separator: "; "), systemImage: "arrow.uturn.backward")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             ForEach(item.lightClean.skipped, id: \.relativePath) { skip in
                 Label("\(skip.relativePath) is left alone: \(skip.reason.sentence)", systemImage: "nosign")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
         }
     }
@@ -172,7 +169,7 @@ private struct ProjectLeftAloneView: View {
                 Label(reason, systemImage: "nosign")
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.secondaryText)
         .opacity(0.85)
     }
 }

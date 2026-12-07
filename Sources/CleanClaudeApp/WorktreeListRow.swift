@@ -34,11 +34,12 @@ struct WorktreeListRow: View {
                     .lineLimit(1)
                     .frame(width: WorktreeColumns.activity, alignment: .trailing)
             }
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: 5) {
                 SizeText(bytes: row.sizeBytes, isMeasuring: row.isMeasuringSize)
+                    .font(BonsaiFont.listNumber)
                 if let share {
                     SizeShareBar(share: share, tone: row.canRemove ? .green : .grey)
-                        .frame(width: 56, height: 3)
+                        .frame(width: 56, height: 4)
                 }
             }
             .frame(width: WorktreeColumns.size, alignment: .trailing)
@@ -55,8 +56,9 @@ struct WorktreeListRow: View {
             .frame(width: WorktreeColumns.status, alignment: .leading)
             .help(row.reasonsHelp)
         }
-        .padding(.leading, showsRepo ? 0 : WorktreeColumns.indent)
-        .padding(.vertical, 3)
+        .padding(.leading, showsRepo ? 8 : WorktreeColumns.indent)
+        .padding(.trailing, 10)
+        .padding(.vertical, 5)
     }
 
     private var share: Double? {
@@ -74,7 +76,7 @@ struct SizeShareBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .trailing) {
                 Capsule().fill(Palette.track)
-                Capsule().fill(Palette.color(tone).opacity(tone == .green ? 0.85 : 0.45))
+                Capsule().fill(tone == .green ? Palette.leaf : Palette.slate)
                     .frame(width: max(proxy.size.width * min(max(share, 0), 1), 3))
             }
         }
@@ -97,8 +99,8 @@ struct KindIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 13))
-            .foregroundStyle(.secondary)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(kind == .claude ? Palette.orange : Palette.secondaryText)
             .frame(width: 20)
             .help(name)
             .accessibilityLabel(name)

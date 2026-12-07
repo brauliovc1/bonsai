@@ -9,14 +9,14 @@ struct TestModeBanner: View {
     var body: some View {
         if let folders = app.testModeFolders, let text = app.testModeText {
             HStack(spacing: 6) {
-                Image(systemName: "testtube.2").foregroundStyle(.orange)
+                Image(systemName: "testtube.2").foregroundStyle(Palette.orange)
                 TestModeSentence(folders: folders, suffix: " (BONSAI_SCAN_ROOTS)")
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(.orange.opacity(0.12), ignoresSafeAreaEdges: [])
+            .background(Palette.tint(.orange), ignoresSafeAreaEdges: [])
             .help(text)
         }
     }

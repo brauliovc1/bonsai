@@ -2,8 +2,9 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The Tool caches screen (PLAN §4.6): package-manager caches and Cursor's data with their sizes and whether each
-/// can be cleaned now. Ready rows have a checkbox; Cursor's live data is shown greyed, never selectable.
+/// The Tool caches screen (PLAN §4.6): what the ready caches add up to as the headline with "Select all ready" and
+/// "Clean selected…", then package-manager caches and Cursor's data on cards, with their sizes and whether each can be
+/// cleaned now. Ready rows have a checkbox; Cursor's live data is shown greyed, never selectable.
 struct CachesView: View {
     @Bindable var model: CachesModel
 
@@ -11,22 +12,25 @@ struct CachesView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
+                    header
                     CacheSection(model: model, section: .packages, rows: model.rows(in: .packages))
                     CacheSection(model: model, section: .cursor, rows: model.rows(in: .cursor))
                     ForEach(model.warnings, id: \.self) { warning in
-                        Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                        Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Palette.orange)
                     }
                 }
-                .padding(20)
-                .frame(maxWidth: 980, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 20)
+                .frame(maxWidth: 1000, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .overlay {
                 if model.report == nil { ProgressView("Looking at the caches…") }
             }
-            Divider()
             statusBar
         }
+        .gardenBackground()
         .navigationTitle("Tool caches")
         .toolbar { toolbar }
         .sheet(isPresented: $model.isShowingCleanSheet, onDismiss: { model.dismissClean() }) {
@@ -35,8 +39,38 @@ struct CachesView: View {
         .task { await model.loadIfNeeded() }
     }
 
+    private var header: some View {
+        let ready = model.readyRows.count
+        return PageHeader(
+            title: ready > 0 ? "\(DisplayText.bytes(model.readyBytes)) to clean" : "Nothing ready to clean",
+            subtitle: ready > 0
+                ? "\(ready) package \(ready == 1 ? "cache" : "caches") the tools download again when they need them."
+                : "Caches in use or empty stay; Bonsai looks again after every scan."
+        ) {
+            HStack(spacing: 10) {
+                Button("Select all ready") { model.selectAllReady() }
+                    .glassButton()
+                    .disabled(model.readyRows.isEmpty)
+                let selected = model.selectedRows.count
+                Button {
+                    // Nothing selected: the button means every cache that is ready.
+                    Task { await model.beginClean(selected > 0 ? nil : Set(model.readyRows.map(\.id))) }
+                } label: {
+                    Label(selected > 0 ? "Clean \(selected) selected…" : "Clean all ready…", systemImage: "scissors")
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                }
+                .prominentButton()
+                .help(selected > 0 ? "Clean the selected entries (you confirm first)"
+                    : "Clean every cache that is ready (you confirm first)")
+                .disabled(selected > 0 ? !model.canClean : model.readyRows.isEmpty || model.app.isCleaningUp)
+            }
+            .controlSize(.large)
+        }
+    }
+
     private var statusBar: some View {
-        HStack(spacing: 10) {
+        FloatingBar {
             if model.isScanning {
                 ProgressView().controlSize(.small)
             }
@@ -44,30 +78,21 @@ struct CachesView: View {
                 Text("Scanned \(date, format: .relative(presentation: .named))")
             }
             Spacer()
-            Button("Select all ready") { model.selectAllReady() }
-                .disabled(model.readyRows.isEmpty)
             Text("\(model.readyRows.count) ready, \(DisplayText.bytes(model.readyBytes))")
             Text("of \(DisplayText.bytes(model.totalBytes))").monospacedDigit()
+                .padding(.trailing, 8)
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .foregroundStyle(Palette.secondaryText)
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+        ToolbarItem {
             Button { Task { await model.refresh() } } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
             .help("Scan again")
             .disabled(model.isScanning)
-            Button { Task { await model.beginClean() } } label: {
-                Label("Clean selected…", systemImage: "trash")
-            }
-            .help("Clean the selected entries (you confirm first)")
-            .disabled(!model.canClean)
         }
     }
 }
@@ -81,9 +106,9 @@ private struct CacheSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(section.title).font(.title3.weight(.semibold))
+            Text(section.title).font(BonsaiFont.section)
             if section == .cursor, let line = model.cursorRunningLine {
-                Label(line, systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                Label(line, systemImage: "exclamationmark.circle.fill").foregroundStyle(Palette.orange)
             }
             if rows.isEmpty {
                 Text(model.report == nil ? "Not scanned yet." : "None of these are on this Mac.")
@@ -112,8 +137,7 @@ private struct CacheSection: View {
                     }
                 }
                 // A card like the Overview's: on the old grey panel, green words on their tint were 4.2:1.
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.stroke))
+                .cardSurface(cornerRadius: 16)
             }
         }
     }
@@ -135,9 +159,9 @@ private enum CacheColumns {
             Text("Status").frame(width: status, alignment: .leading)
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .foregroundStyle(Palette.secondaryText)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 }
 
@@ -175,13 +199,14 @@ private struct CacheRowView: View {
                 .help(row.folderHelp)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.sizeText)
+                .font(BonsaiFont.listNumber)
                 .monospacedDigit()
                 .frame(width: CacheColumns.size, alignment: .trailing)
             CacheStatusCell(row: row)
                 .frame(width: CacheColumns.status, alignment: .leading)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
         .opacity(row.isDisplayOnly ? 0.6 : 1)
         .help(row.note)
     }
@@ -195,10 +220,10 @@ private struct CacheStatusCell: View {
     var body: some View {
         switch row.tone {
         case .ready:
-            Badge(text: row.statusText, tone: .green)
+            StatusChip(words: StatusWords(row.statusText, .green, symbol: "checkmark.circle"))
         case .waiting:
             Label(row.statusText, systemImage: "hourglass")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Palette.orange)
                 .lineLimit(2)
         case .refused:
             Label(row.statusText, systemImage: "nosign")

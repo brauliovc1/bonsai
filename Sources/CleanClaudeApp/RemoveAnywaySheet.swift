@@ -31,13 +31,9 @@ struct RemoveAnywaySheet: View {
 
     private func confirmPage(_ confirmation: RemoveAnywayConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.red)
-                Text(confirmation.title)
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-            }
+            SheetTitle(systemImage: "exclamationmark.triangle.fill", tone: .red, title: confirmation.title)
+                .lineLimit(2)
+                .truncationMode(.middle)
             Text(confirmation.line)
                 .fontWeight(.medium)
                 .foregroundStyle(Palette.red)
@@ -45,10 +41,10 @@ struct RemoveAnywaySheet: View {
             HStack(spacing: 8) {
                 StatusChip(words: WorktreeStatusText.chip(for: confirmation.assessment))
                 SizeText(bytes: confirmation.assessment.estimatedBytes, isMeasuring: false)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                 // As the rows show it (~/…); the full path in the tooltip.
                 Text(TildePath.abbreviate(confirmation.worktree.path, home: model.app.environment.homeDirectory))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(confirmation.worktree.path)
@@ -66,7 +62,7 @@ struct RemoveAnywaySheet: View {
         HStack {
             if model.isRemovingAnyway {
                 ProgressView().controlSize(.small)
-                Text("Checking once more, then removing…").foregroundStyle(.secondary)
+                Text("Checking once more, then removing…").foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             // Return and Esc both cancel: the hidden button takes Esc, Cancel itself is the default button.
@@ -84,8 +80,7 @@ struct RemoveAnywaySheet: View {
             Button(RemoveAnywayText.buttonTitle, role: .destructive) {
                 Task { await model.confirmRemoveAnyway(confirmation, understood: model.removeAnywayUnderstood) }
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Palette.red)
+            .prominentButton(tint: Palette.emberFill)
             .disabled(!model.removeAnywayUnderstood || model.isRemovingAnyway || model.app.isCleaningUp)
             .help(model.removeAnywayUnderstood ? "Delete it and everything listed, for good" : "Tick the box first")
         }
@@ -137,7 +132,7 @@ private struct EntryLine: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.text).lineLimit(entry.detail == nil ? 4 : 1).truncationMode(.middle)
                 if let detail = entry.detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    Text(detail).font(.caption).foregroundStyle(Palette.secondaryText).lineLimit(3)
                 }
             }
             .font(.callout)
@@ -149,7 +144,7 @@ private struct EntryLine: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let detail = entry.detail {
-                    Text(detail).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).foregroundStyle(Palette.secondaryText).lineLimit(1)
                 }
             }
             .font(.callout.monospaced())
@@ -186,9 +181,7 @@ private struct OutcomePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: tone == .green ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Palette.color(tone))
+            SheetTitle(systemImage: tone == .green ? "leaf.fill" : "exclamationmark.triangle.fill", tone: tone, title: title)
             Text(text).fixedSize(horizontal: false, vertical: true)
             if !changes.isEmpty {
                 ScrollView {
@@ -196,7 +189,7 @@ private struct OutcomePage: View {
                         ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
                             Label(change, systemImage: "arrow.triangle.2.circlepath")
                                 .font(.callout)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

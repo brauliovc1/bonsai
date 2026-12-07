@@ -3,9 +3,10 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The Worktrees screen (PLAN §8.4): the strip above the list with the "Can remove · Needs attention · All" filter,
-/// what the shown worktrees add up to, sort and grouping, and "Remove N…"; search and More in the toolbar; the
-/// worktrees grouped under their repo folder or in one flat list; the details panel; the selection bar.
+/// The Worktrees screen (PLAN §8.4): the header with what the shown worktrees add up to and "Remove N…", the
+/// "Can remove · Needs attention · All" filter with sort and grouping; search and More in the toolbar; the worktrees
+/// grouped under their repo folder (each repo a card) or in one flat list; the details panel; a glass bar floating over
+/// the bottom of the list with the selection's Remove… or the scan's state.
 /// Keyboard: Delete opens the removal confirmation, Space shows or hides the details, ⌘R scans again.
 struct WorktreesView: View {
     @Bindable var model: WorktreesModel
@@ -20,11 +21,9 @@ struct WorktreesView: View {
                 ProblemBanner(text: problem)
             }
             WorktreesSortBar(model: model)
-            Divider()
             list
-            Divider()
-            bottomBar
         }
+        .gardenBackground()
         // Measured outside the list and only when it crosses the line, so the list isn't reloaded from inside
         // its own layout.
         .onGeometryChange(for: Bool.self) { $0.size.width >= WorktreeColumns.activityMinimumListWidth } action: {
@@ -68,24 +67,43 @@ struct WorktreesView: View {
         return List(selection: $model.selection) {
             if model.groupsByRepo {
                 ForEach(model.groups) { group in
+                    let expanded = model.isExpanded(group.repoPath)
                     RepoGroupHeader(model: model, group: group)
                         .tag(group.main?.id ?? WorktreeRow.ID(repoPath: group.repoPath, path: group.repoPath))
-                    if model.isExpanded(group.repoPath) {
+                        .listRowBackground(CardRowBackground(top: true, bottom: !expanded || group.rows.isEmpty))
+                        .listRowSeparator(.hidden)
+                    if expanded {
                         ForEach(group.rows) { row in
                             WorktreeListRow(row: row, showsActivity: showsActivity, maxBytes: maxBytes)
                                 .tag(row.id)
+                                .listRowBackground(CardRowBackground(top: false, bottom: row.id == group.rows.last?.id))
+                                .listRowSeparator(.hidden)
                         }
                     }
+                    // Air between the repos' cards.
+                    Color.clear
+                        .frame(height: 2)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityHidden(true)
                 }
             } else {
                 // One list across repos, each row with its repo's name.
                 ForEach(model.flatRows) { row in
                     WorktreeListRow(row: row, showsActivity: showsActivity, showsRepo: true, maxBytes: maxBytes)
                         .tag(row.id)
+                        .listRowBackground(CardRowBackground(
+                            top: row.id == model.flatRows.first?.id, bottom: row.id == model.flatRows.last?.id
+                        ))
+                        .listRowSeparator(.hidden)
                 }
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        // Lets the spacer rows between the cards be short.
+        .environment(\.defaultMinListRowHeight, 2)
         .onDeleteCommand { Task { await model.removeSelection() } }
         .onKeyPress(.space) {
             model.isShowingDetails.toggle()
@@ -103,6 +121,7 @@ struct WorktreesView: View {
             }
         }
         .overlay { emptyState }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
     }
 
     @ViewBuilder
@@ -110,6 +129,7 @@ struct WorktreesView: View {
         if let text = model.selectionText {
             SelectionBar(text: text) {
                 Button("Remove…") { Task { await model.removeSelection() } }
+                    .prominentButton(tint: Palette.emberFill)
                     .disabled(!model.canRemoveSelection)
                     .help(model.removeDisabledReason ?? "Remove the selected worktrees (you confirm first)")
             }
@@ -137,7 +157,7 @@ struct WorktreesView: View {
                     NSApp.activate()
                 }
             } else if model.linkedRows.isEmpty {
-                EmptyState(systemImage: "arrow.triangle.branch", headline: "No worktrees", line: noWorktreesLine)
+                EmptyState(picture: .tidyTree, headline: "No worktrees", line: noWorktreesLine)
             } else if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                 ContentUnavailableView.search(text: model.searchText)
             } else {
@@ -151,17 +171,17 @@ struct WorktreesView: View {
         switch model.filter {
         case .canRemove:
             EmptyState(
-                systemImage: "checkmark.circle", headline: "Nothing to remove",
+                picture: .tidyTree, headline: "Nothing to remove",
                 line: "Every worktree has work in it or is in use. Needs attention lists the ones with local work.",
                 actionTitle: "Show all"
             ) { model.filter = .all }
         case .needsAttention:
             EmptyState(
-                systemImage: "checkmark.circle", headline: "Nothing needs your attention",
+                picture: .tidyTree, headline: "Nothing needs your attention",
                 line: "No worktree has local work that keeps it.", actionTitle: "Show all"
             ) { model.filter = .all }
         case .all:
-            EmptyState(systemImage: "arrow.triangle.branch", headline: "No worktrees", line: noWorktreesLine)
+            EmptyState(picture: .tidyTree, headline: "No worktrees", line: noWorktreesLine)
         }
     }
 
@@ -171,5 +191,24 @@ struct WorktreesView: View {
             return roots.isEmpty ? "There are no folders to scan. Add one in Settings." : "No git repos under \(roots)."
         }
         return "These repos have no worktrees besides their repo folders."
+    }
+}
+
+/// A list row's share of a card: the card's colour, rounded at the top of its first row and the bottom of its last,
+/// inset from the list's edges.
+struct CardRowBackground: View {
+    let top: Bool
+    let bottom: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        UnevenRoundedRectangle(
+            topLeadingRadius: top ? 16 : 0, bottomLeadingRadius: bottom ? 16 : 0,
+            bottomTrailingRadius: bottom ? 16 : 0, topTrailingRadius: top ? 16 : 0
+        )
+        .fill(reduceTransparency ? Palette.cardOpaque : Palette.card)
+        .padding(.horizontal, 10)
+        .padding(.top, top ? 2 : 0)
+        .padding(.bottom, bottom ? 2 : 0)
     }
 }

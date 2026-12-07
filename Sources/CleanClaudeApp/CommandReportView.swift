@@ -9,17 +9,13 @@ struct CommandReportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label {
-                Text(report.summary).font(.title3.weight(.semibold))
-            } icon: {
-                Image(systemName: icon).foregroundStyle(color)
-            }
+            ResultHeader(summary: report.summary, freedBytes: report.freedBytes, succeeded: report.succeeded)
             Text(report.command)
                 .font(.system(.body, design: .monospaced))
                 .textSelection(.enabled)
             if let logError = report.logError {
                 Label("The command ran, but the log entry was not written: \(logError)", systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Palette.red)
             }
             if !report.output.isEmpty {
                 ScrollView {
@@ -36,19 +32,9 @@ struct CommandReportView: View {
             HStack {
                 Spacer()
                 Button("Done", action: done)
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
-    }
-
-    private var icon: String {
-        if report.logError != nil || (report.didRun && !report.succeeded) || !report.didRun {
-            return "xmark.octagon.fill"
-        }
-        return "checkmark.circle.fill"
-    }
-
-    private var color: Color {
-        report.didRun && report.succeeded && report.logError == nil ? .green : .red
     }
 }

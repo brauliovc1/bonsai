@@ -8,11 +8,14 @@ public struct AutoCleanLine: Equatable, Sendable {
     /// Opens the Settings window's auto mode tab.
     public let buttonTitle: String
     public let isRunning: Bool
+    /// Auto mode is on (its icon is jade, not grey).
+    public let isOn: Bool
 
     @MainActor
     public init(autoMode: AutoModeModel) {
         let now = autoMode.app.environment.now()
         isRunning = autoMode.isRunning
+        isOn = autoMode.isEnabled
         guard autoMode.isEnabled else {
             title = "Auto clean is off"
             detail = "Removes finished worktrees once a day."
