@@ -22,7 +22,7 @@ struct MenuContentView: View {
                 navigation.show(.overview)
                 openMainWindow()
             }
-            DiskSummaryView(disk: app.disk, level: menuBar.level)
+            DiskSummaryView(disk: app.disk, level: menuBar.level, canFree: menuBar.reclaimableBytes())
                 .padding(.top, 14)
                 .padding(.horizontal, 2)
             statusLine

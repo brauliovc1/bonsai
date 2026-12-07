@@ -60,7 +60,10 @@ struct OverviewView: View {
             }
             if let space = model.space {
                 VStack(alignment: .leading, spacing: 10) {
-                    SpaceBreakdownBar(space: space, segments: segments, level: model.level)
+                    // With nothing to free the bar would only be free space: the disk line says it in words.
+                    if space.canFreeBytes > 0 {
+                        SpaceBreakdownBar(space: space, segments: segments, level: model.level)
+                    }
                     legend(space)
                 }
             }
@@ -177,31 +180,38 @@ struct OverviewView: View {
         }
     }
 
+    /// The bar's two parts in its order, then the disk in words: how big and how full it is, which the bar leaves out.
     private func legend(_ space: SpaceBreakdown) -> some View {
         HStack(spacing: 18) {
-            LegendDot(color: Palette.level(model.level), text: "\(DisplayText.bytes(space.usedBytes - space.canFreeBytes)) stays")
             if space.canFreeBytes > 0 {
+                LegendDot(color: SpaceBreakdownBar.freeColor(model.level), text: "\(DisplayText.bytes(space.freeBytes)) free now")
                 LegendDot(color: Palette.moss(0), text: "\(DisplayText.bytes(space.canFreeBytes)) can go")
             }
-            LegendDot(color: Palette.track, text: "\(DisplayText.bytes(space.freeBytes)) free")
             if model.level == .low || model.level == .veryLow {
                 Badge(text: "Low on space", tone: model.level == .veryLow ? .red : .orange)
             }
             Spacer(minLength: 8)
-            Text(diskLine)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            // The whole line when it fits; in a narrow window the disk's size and how full it is, without the rest.
+            ViewThatFits(in: .horizontal) {
+                Text(diskLine(space, short: false))
+                Text(diskLine(space, short: true))
+            }
+            .lineLimit(1)
         }
         .font(.callout)
         .foregroundStyle(Palette.secondaryText)
         .monospacedDigit()
     }
 
-    /// "Macintosh HD · 460 GB · Scanned 3 minutes ago".
-    private var diskLine: String {
+    /// "Macintosh HD · 460 GB · 86% used · Scanned 3 minutes ago"; short: "460 GB · 86% used". With nothing to free it
+    /// leads with the free space, the one number the hidden bar would have shown.
+    private func diskLine(_ space: SpaceBreakdown, short: Bool) -> String {
         var parts: [String] = []
-        if let volume = model.disk.volumeName { parts.append(volume) }
-        if let total = model.disk.totalBytes { parts.append(FreeSpaceText.label(total)) }
+        if space.canFreeBytes == 0 { parts.append("\(DisplayText.bytes(space.freeBytes)) free") }
+        if !short, let volume = model.disk.volumeName { parts.append(volume) }
+        parts.append(FreeSpaceText.label(space.totalBytes))
+        parts.append("\(space.usedPercent)% used")
+        if short { return parts.joined(separator: " · ") }
         if model.app.isScanning {
             parts.append(DisplayText.progress(model.app.progress))
         } else if let scanned = model.app.lastScanAt {

@@ -2,7 +2,7 @@ import AppKit
 import CleanAppModel
 import SwiftUI
 
-/// The menu-bar item: the bonsai glyph and the disk-fullness bar (`MenuBarImage`). The numbers are in the
+/// The menu-bar item: the bonsai glyph and the bar of what Bonsai can free (`MenuBarImage`). The numbers are in the
 /// tooltip, the accessibility label and the menu window.
 struct MenuBarLabel: View {
     let model: MenuBarModel

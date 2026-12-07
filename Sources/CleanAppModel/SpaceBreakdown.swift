@@ -1,5 +1,6 @@
-/// The Overview's bar (PLAN §8.3): the disk as used space, the part of it Bonsai can free (green, inside used),
-/// and free space, each as a fraction of the disk, with the legend's texts.
+/// The Overview's bar (PLAN §8.3): the free space Bonsai would leave, as free space now and the part Bonsai can free.
+/// Used space it can't free (macOS, apps, your own files) isn't part of the bar: nothing on screen could act on it,
+/// so the disk's size and how full it is are words in the disk line instead.
 public struct SpaceBreakdown: Equatable, Sendable {
     public let totalBytes: Int64
     public let freeBytes: Int64
@@ -16,12 +17,17 @@ public struct SpaceBreakdown: Equatable, Sendable {
 
     public var usedBytes: Int64 { totalBytes - freeBytes }
 
-    /// Used space that stays after everything Bonsai can free is freed.
-    public var usedFraction: Double { Double(usedBytes - canFreeBytes) / Double(totalBytes) }
-    public var canFreeFraction: Double { Double(canFreeBytes) / Double(totalBytes) }
-    public var freeFraction: Double { Double(freeBytes) / Double(totalBytes) }
+    /// Free once everything Bonsai can free is freed: the bar's whole length ("from 64.6 GB to 85.3 GB free").
+    public var afterBytes: Int64 { freeBytes + canFreeBytes }
 
-    public var usedText: String { "Used \(DisplayText.bytes(usedBytes))" }
-    public var canFreeText: String { "Can free \(DisplayText.bytes(canFreeBytes))" }
+    /// Free space now and what can go as shares of the bar: 0...1, together 1; both 0 when the bar has no length.
+    public var freeFraction: Double { afterBytes > 0 ? Double(freeBytes) / Double(afterBytes) : 0 }
+    public var canFreeFraction: Double { afterBytes > 0 ? Double(canFreeBytes) / Double(afterBytes) : 0 }
+
+    /// How full the disk is, for the disk line ("86% used").
+    public var usedPercent: Int { Int((Double(usedBytes) / Double(totalBytes) * 100).rounded()) }
+
     public var freeText: String { "Free \(DisplayText.bytes(freeBytes))" }
+    public var canFreeText: String { "Can free \(DisplayText.bytes(canFreeBytes))" }
+    public var afterText: String { "\(DisplayText.bytes(afterBytes)) free after cleaning" }
 }

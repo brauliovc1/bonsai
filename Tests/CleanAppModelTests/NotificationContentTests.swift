@@ -83,7 +83,7 @@ struct NotificationContentTests {
         return (fixture, MenuBarModel(app: app, notifier: notifier), notifier)
     }
 
-    @Test func theLabelShowsHowFullTheDiskIsAndWarnsBelowTheSetting() async throws {
+    @Test func theLabelFillsWithWhatCanGoAndWarnsBelowTheSetting() async throws {
         let clock = TestClock(date)
         let (fixture, model, notifier) = try menuBar(free: 300 * gib, clock: clock)
         defer { fixture.remove() }
@@ -93,21 +93,28 @@ struct NotificationContentTests {
         }
 
         await model.refresh()
-        #expect(model.fillFraction == 0.4)
-        #expect(model.level == .normal && !model.isLow)
+        #expect(model.fillFraction == 0, "nothing measured to free yet: an empty bar, however full the disk")
         #expect(model.accessibilityText == "Bonsai: 300 GB free of 500 GB")
+        let hundred = 100 * gib
+        model.reclaimableBytes = { hundred }
+        #expect(model.fillFraction == 0.25, "what can go, of the free space after cleaning (300 + 100)")
+        #expect(model.level == .normal && !model.isLow)
+        #expect(model.accessibilityText == "Bonsai: 300 GB free of 500 GB, 100 GB ready to free")
         #expect(model.helpText == model.accessibilityText)
         #expect(notifier.posted.isEmpty)
 
         await show(free: 100 * gib)
-        #expect(model.fillFraction == 0.8)
+        #expect(model.fillFraction == 0.5, "the space in use that Bonsai can't free isn't drawn")
         #expect(model.level == .normal)
 
         await show(free: 8 * gib + gib / 5)
         #expect(model.level == .low && model.isLow)
-        #expect(abs(model.fillFraction - (1 - 8.2 / 500)) < 0.0001)
-        #expect(model.accessibilityText == "Bonsai: 8.2 GB free of 500 GB")
-        #expect(model.helpText == "Bonsai: 8.2 GB free of 500 GB, below your 10 GB warning")
+        #expect(abs(model.fillFraction - 100 / 108.2) < 0.0001)
+        #expect(model.accessibilityText == "Bonsai: 8.2 GB free of 500 GB, 100 GB ready to free")
+        #expect(model.helpText == "Bonsai: 8.2 GB free of 500 GB, 100 GB ready to free, below your 10 GB warning")
+        model.reclaimableBytes = { 0 }
+        #expect(model.fillFraction == 0 && model.level == .low, "low with nothing to free: still the warning colour")
+        model.reclaimableBytes = { hundred }
 
         await show(free: 5 * gib)
         #expect(model.level == .low, "half the warning exactly is not below it")

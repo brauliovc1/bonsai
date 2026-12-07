@@ -60,5 +60,10 @@ public final class ScreenModels {
             autoMode: autoMode,
             navigation: navigation
         )
+        // The label's bar fills with the Overview's total; nothing until a part of it has been measured.
+        menuBar.reclaimableBytes = { [overview = self.overview] in
+            let summary = overview.summary
+            return summary.pendingParts.count == ReclaimSummary.Part.allCases.count ? nil : summary.totalBytes
+        }
     }
 }
