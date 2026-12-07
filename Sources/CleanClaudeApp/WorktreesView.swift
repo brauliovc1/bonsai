@@ -2,9 +2,9 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The Worktrees screen (PLAN §8.4): the toolbar's "Can remove · Needs attention · All" filter, search,
-/// Remove… and More; "Sort: … · Group by repo" above the list; the worktrees grouped under their repo folder or
-/// in one flat list; the details panel; the selection bar.
+/// The Worktrees screen (PLAN §8.4): the strip above the list with the "Can remove · Needs attention · All" filter,
+/// what the shown worktrees add up to, sort and grouping, and "Remove N…"; search and More in the toolbar; the
+/// worktrees grouped under their repo folder or in one flat list; the details panel; the selection bar.
 /// Keyboard: Delete opens the removal confirmation, Space shows or hides the details, ⌘R scans again.
 struct WorktreesView: View {
     @Bindable var model: WorktreesModel
@@ -62,14 +62,15 @@ struct WorktreesView: View {
     }
 
     private var list: some View {
-        List(selection: $model.selection) {
+        let maxBytes = model.rows.compactMap(\.sizeBytes).max()
+        return List(selection: $model.selection) {
             if model.groupsByRepo {
                 ForEach(model.groups) { group in
                     RepoGroupHeader(model: model, group: group)
                         .tag(group.main?.id ?? WorktreeRow.ID(repoPath: group.repoPath, path: group.repoPath))
                     if model.isExpanded(group.repoPath) {
                         ForEach(group.rows) { row in
-                            WorktreeListRow(row: row, showsActivity: showsActivity)
+                            WorktreeListRow(row: row, showsActivity: showsActivity, maxBytes: maxBytes)
                                 .tag(row.id)
                         }
                     }
@@ -77,7 +78,7 @@ struct WorktreesView: View {
             } else {
                 // One list across repos, each row with its repo's name.
                 ForEach(model.flatRows) { row in
-                    WorktreeListRow(row: row, showsActivity: showsActivity, showsRepo: true)
+                    WorktreeListRow(row: row, showsActivity: showsActivity, showsRepo: true, maxBytes: maxBytes)
                         .tag(row.id)
                 }
             }

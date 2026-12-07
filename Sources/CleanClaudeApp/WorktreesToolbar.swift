@@ -1,40 +1,20 @@
 import CleanAppModel
 import SwiftUI
 
-/// The Worktrees toolbar (PLAN §8.4): the segmented filter with counts, Remove… (enabled only when the selection
-/// holds something that can be removed; otherwise its tooltip says why) and More. (⌘R lives on the screen itself,
+/// The Worktrees toolbar: More (what the selection can do besides Remove…, and Refresh) next to the search field.
+/// The filter and the primary action live in the strip above the list (`WorktreesSortBar`), so a narrow window
+/// never hides them; Remove… for a selection is in the bar under the list. (⌘R lives on the screen itself,
 /// `WorktreesView`, so it works when More is in the overflow menu.)
 struct WorktreesToolbar: ToolbarContent {
     @Bindable var model: WorktreesModel
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            Picker("Show", selection: $model.filter) {
-                ForEach(WorktreesModel.Filter.allCases) { filter in
-                    Text(model.title(filter)).tag(filter)
-                }
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            .help("Worktrees that can be removed, those with local work that needs you, or all of them")
-        }
-        // Two items, not one group: when the window is narrow, More goes to the overflow menu first and Remove…
-        // stays as long as it fits.
-        ToolbarItem(placement: .primaryAction) {
-            Button { Task { await model.removeSelection() } } label: {
-                Label("Remove…", systemImage: "trash")
-            }
-            .labelStyle(.titleAndIcon)
-            .disabled(!model.canRemoveSelection)
-            .help(model.removeDisabledReason ?? "Remove the selected worktrees (you confirm first)")
-        }
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 WorktreesMoreMenu(model: model)
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
-            .labelStyle(.titleAndIcon)
             .help("More actions for the selection")
         }
     }
@@ -46,6 +26,9 @@ struct WorktreesMoreMenu: View {
 
     var body: some View {
         let folders = model.openableSelection
+        Button("Remove selected…") { Task { await model.removeSelection() } }
+            .disabled(!model.canRemoveSelection)
+            .help(model.removeDisabledReason ?? "Remove the selected worktrees (you confirm first)")
         Button("Prune missing folders…") { Task { await model.beginPrune() } }
             .disabled(model.pruneDisabledReason != nil)
             .help(model.pruneDisabledReason ?? "Clear git's records of worktrees whose folders are gone (you confirm first)")

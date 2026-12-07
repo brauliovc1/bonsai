@@ -1,12 +1,14 @@
 import CleanAppModel
 import SwiftUI
 
-/// A status in a soft tint of its color, with an optional SF Symbol: "Ready to remove", "3 unsaved changes",
-/// "Open in node" (PLAN §8.4). Sentence case, never all caps.
+/// A status with an optional SF Symbol: "Ready to remove", "3 unsaved changes", "Open in node" (PLAN §8.4). Sentence
+/// case, never all caps. Exceptions get the soft capsule of their colour; "ready" (green) is the common case, so it
+/// is only coloured words with their check, and the rows that need you are the ones that stand out.
 struct StatusChip: View {
     let words: StatusWords
 
     var body: some View {
+        let quiet = words.tone == .green
         HStack(spacing: 4) {
             if let symbol = words.symbol {
                 Image(systemName: symbol).imageScale(.small)
@@ -16,9 +18,9 @@ struct StatusChip: View {
         .font(.callout.weight(.medium))
         .lineLimit(1)
         .foregroundStyle(Palette.color(words.tone))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, quiet ? 0 : 8)
         .padding(.vertical, 3)
-        .background(Palette.tint(words.tone), in: Capsule())
+        .background(quiet ? Color.clear : Palette.tint(words.tone), in: Capsule())
         .fixedSize()
         .accessibilityElement(children: .combine)
     }
