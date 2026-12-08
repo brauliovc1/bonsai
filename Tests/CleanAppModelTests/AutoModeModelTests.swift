@@ -91,6 +91,21 @@ struct AutoModeModelTests {
         #expect(world.notifier.posted.map(\.opens) == [.recentlyRemoved])
     }
 
+    /// The menu bar checks the free space after every run: a run that ends below the warning is followed by the
+    /// low-space notice, with the free space the disk reads.
+    @Test func aRunThatEndsLowOnSpaceIsFollowedByTheLowSpaceNotice() async throws {
+        let world = try await AutoWorld.make(enabledDaysAgo: 8, freeBytes: 3 * 1024 * 1024 * 1024)
+        defer { world.remove() }
+
+        try #require(await world.autoMode.runNow() != nil)
+        #expect(world.notifier.posted.map(\.identifier) == [
+            NotificationContent.autoRunIdentifier, NotificationContent.lowSpaceIdentifier,
+        ])
+        let notice = try #require(world.notifier.posted.last)
+        #expect(notice.body.hasPrefix("Low disk space: 3.0 GB free on Macintosh HD, below your 10 GB warning. "), "\(notice.body)")
+        #expect(notice.opens == .overview)
+    }
+
     @Test func withClaudeWorktreesIncludedTheIdleCleanOneGoesToo() async throws {
         let world = try await AutoWorld.make(enabledDaysAgo: 8)
         defer { world.remove() }

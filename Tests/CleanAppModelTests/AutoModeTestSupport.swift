@@ -48,9 +48,14 @@ final class RecordingNotifier: Notifier {
 }
 
 /// The demo world plus `atlas-edge`, clean and pushed, 29 days idle (one day short of the threshold), with
-/// a fake clock at the moment the ages count back from, a recording notifier, and the screen models.
+/// a fake clock at the moment the ages count back from, a recording notifier, the screen models, and a disk
+/// that reads a fixed free space, never the free space of the Mac running the tests.
 @MainActor
 struct AutoWorld {
+    /// What the world's disk reads as free unless a test says otherwise: far above the default 10 GB low-space
+    /// warning, so the low-space check after every run (`MenuBarModel.refresh`) posts nothing.
+    static let plentyOfFreeSpace: Int64 = 400 * 1024 * 1024 * 1024
+
     let demo: DemoWorld
     let clock: TestClock
     let notifier: RecordingNotifier
@@ -64,12 +69,14 @@ struct AutoWorld {
 
     /// `enabledDaysAgo`: auto mode was turned on this many days before the clock (nil: off). 1 = inside the
     /// report-only week, 8 = after it. `startDateMissing`: on, but with no `autoEnabledAt`. `gate`: git's
-    /// `worktree remove` and lsof stop at the gate when it is armed.
+    /// `worktree remove` and lsof stop at the gate when it is armed. `freeBytes`: what the disk reads as free, of
+    /// 500 GB on "Macintosh HD".
     static func make(
         enabledDaysAgo: Int?,
         includeClaude: Bool = false,
         startDateMissing: Bool = false,
-        gate: ProcessGate? = nil
+        gate: ProcessGate? = nil,
+        freeBytes: Int64 = plentyOfFreeSpace
     ) async throws -> AutoWorld {
         // Whole seconds: settings.json keeps dates to the second.
         let start = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
@@ -95,6 +102,8 @@ struct AutoWorld {
         }
         let notifier = RecordingNotifier()
         let app = AppModel(environment: environment, git: git)
+        // Before the first scan or menu-bar check reads it.
+        app.disk.read = { _ in DiskSpaceModel.Reading(free: freeBytes, total: 500 * 1024 * 1024 * 1024, name: "Macintosh HD") }
         let toolchain = FakeToolchain()
         let models = ScreenModels(app: app, runner: toolchain.runner, notifier: notifier)
         return AutoWorld(demo: demo, clock: clock, notifier: notifier, models: models, toolchain: toolchain)
