@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/brauliovc1/bonsai/releases/latest"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; macOS 14 or later &nbsp;·&nbsp; Apple silicon and Intel &nbsp;·&nbsp; Free and open source
 </p>
 
@@ -100,6 +101,49 @@ Turn on auto clean and Bonsai removes finished worktrees once a day. It can also
 
 Low on space? The notification can clean the always-safe things for you in the background (caches, DerivedData, idle projects' dependencies; never worktrees, Docker or simulators) or open the review.
 
+## Install
+
+1. **Download.** Click [**Download for Mac**](https://github.com/brauliovc1/bonsai/releases/latest). Under **Assets**, click the file that ends in `.dmg` (not the zip or the source code).
+2. **Drag it to Applications.** Open the downloaded file; it's in your Downloads folder. In the window that appears, drag **Bonsai** onto the **Applications** folder.
+3. **Open it.** Open your Applications folder (in Finder, **Go › Applications**) and double-click **Bonsai**, or press ⌘ Space, type `Bonsai` and press Return. The first time, macOS asks whether you're sure you want to open an app downloaded from the internet: click **Open**.
+4. **Find it in the menu bar.** Bonsai lives in the menu bar at the top right of your screen, not in the Dock: look for a small tree with a bar beside it. Click it to see your free space and what Bonsai can free, then click **Open Bonsai** for the full window.
+
+That's it. You can eject the Bonsai disk in Finder's sidebar and delete the downloaded file.
+
+**Where it looks.** Bonsai looks for your code in `~/Documents/GitHub` until you choose other folders. If you don't have that folder, the window asks **Where do you keep your code?**: click one of the suggested folders or **Choose folder…**. You can change them anytime in **Settings… › General › Scan roots**. When macOS asks whether Bonsai may access your Documents folder, click **Allow**: Bonsai only looks, and deletes nothing until you ask it to.
+
+**With Homebrew**, if you use it:
+
+```bash
+brew install --cask brauliovc1/tap/bonsai
+```
+
+<details>
+<summary><b>Updating, uninstalling, and if something looks wrong</b></summary>
+
+**Updating.** Bonsai never goes online, so it doesn't check for updates itself. To hear about new versions, click **Watch › Custom › Releases** at the top of this page (you need a GitHub account). To update, choose **Quit Bonsai** in its menu-bar window, download the new `.dmg` and drag Bonsai to Applications again, choosing **Replace**. Your settings and log stay. With Homebrew: `brew upgrade --cask bonsai`.
+
+**Uninstalling.** If you turned on **Launch at login**, turn it off first in **Settings… › Auto mode**. Quit Bonsai and drag it from Applications to the Trash. Its settings and log stay in `~/Library/Application Support/Bonsai`; to remove them too, open that folder with Finder's **Go › Go to Folder…** and move it to the Trash. With Homebrew, `brew uninstall --cask --zap bonsai` removes the app and its settings.
+
+**I can't see the icon.** When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. Quit another menu-bar app to make room, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
+
+**macOS says it can't verify that Bonsai is free of malware.** That doesn't happen with the download from this page, which Apple has notarized. Delete the copy you have and download it again from [Releases](https://github.com/brauliovc1/bonsai/releases/latest).
+</details>
+
+<details>
+<summary><b>Other ways to install</b></summary>
+
+**The command only.** Unzip `bonsai-<version>-macos.zip` from [Releases](https://github.com/brauliovc1/bonsai/releases/latest) and put `bonsai` on your `PATH`. It is notarized too; the first run checks that with Apple, so it needs to be online once.
+
+**Build from source.** This needs the Xcode app, version 26 or later; Apple's Command Line Tools alone can't build Bonsai. Open Xcode once after installing it, then:
+
+```bash
+git clone https://github.com/brauliovc1/bonsai.git
+cd bonsai
+make install
+```
+</details>
+
 ## From the terminal
 
 The same engine, as a command (`make install` adds it, or take `bonsai` from the zip on [Releases](https://github.com/brauliovc1/bonsai/releases/latest)):
@@ -132,22 +176,6 @@ bonsai caches               # package-manager caches
 | `bonsai settings` | The settings the app and the command share |
 
 Every command that deletes only prints what it would do until you add `--yes`. `bonsai <command> --help` has the details.
-</details>
-
-<details>
-<summary><b>Other ways to install</b></summary>
-
-**Download.** Get the `.dmg` from [Releases](https://github.com/brauliovc1/bonsai/releases/latest), open it, and drag Bonsai to Applications.
-
-**The command only.** Unzip `bonsai-<version>-macos.zip` from the same page and put `bonsai` on your `PATH`. It is notarized too; the first run checks that with Apple, so it needs to be online once.
-
-**Build from source.** This needs the Xcode app, version 26 or later; Apple's Command Line Tools alone can't build Bonsai. Open Xcode once after installing it, then:
-
-```bash
-git clone https://github.com/brauliovc1/bonsai.git
-cd bonsai
-make install
-```
 </details>
 
 <details>
