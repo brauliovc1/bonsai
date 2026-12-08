@@ -15,11 +15,9 @@ struct AutoModeReviewTests {
     @Test func twoInstancesOnOneSettingsFolderRemoveOnce() async throws {
         let world = try await AutoWorld.make(enabledDaysAgo: 8)
         defer { world.remove() }
-        let other = ScreenModels(
-            app: AppModel(environment: world.environment, git: world.demo.fixture.git),
-            runner: FakeToolchain().runner,
-            notifier: RecordingNotifier()
-        )
+        let otherApp = AppModel(environment: world.environment, git: world.demo.fixture.git)
+        otherApp.disk.read = world.app.disk.read // the same Mac: it reads the world's disk, not the real one
+        let other = ScreenModels(app: otherApp, runner: FakeToolchain().runner, notifier: RecordingNotifier())
         let review = try world.url("atlas-review")
         let instances = [world.models, other]
         var confirmations: [RemovalConfirmation] = []
