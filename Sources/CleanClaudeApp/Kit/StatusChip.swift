@@ -1,14 +1,16 @@
 import CleanAppModel
 import SwiftUI
 
-/// A status in a soft tint of its color, with an optional SF Symbol: "Ready to remove", "3 unsaved changes",
-/// "Open in node" (PLAN §8.4). Sentence case, never all caps.
+/// A status with an optional SF Symbol: "Ready to remove", "3 unsaved changes", "Open in node" (PLAN §8.4). Sentence
+/// case, never all caps. Exceptions get the soft capsule of their colour; "ready" (jade) is the common case, so it is
+/// only words with a leaf (filled when auto clean will take it), and the rows that need you are the ones that stand out.
 struct StatusChip: View {
     let words: StatusWords
 
     var body: some View {
-        HStack(spacing: 4) {
-            if let symbol = words.symbol {
+        let quiet = words.tone == .green
+        HStack(spacing: 5) {
+            if let symbol {
                 Image(systemName: symbol).imageScale(.small)
             }
             Text(words.text)
@@ -16,11 +18,17 @@ struct StatusChip: View {
         .font(.callout.weight(.medium))
         .lineLimit(1)
         .foregroundStyle(Palette.color(words.tone))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, quiet ? 0 : 9)
         .padding(.vertical, 3)
-        .background(Palette.tint(words.tone), in: Capsule())
+        .background(quiet ? Color.clear : Palette.tint(words.tone), in: Capsule())
         .fixedSize()
         .accessibilityElement(children: .combine)
+    }
+
+    /// Ready wears a leaf; everything else keeps its own symbol.
+    private var symbol: String? {
+        guard words.tone == .green, let symbol = words.symbol else { return words.symbol }
+        return symbol.hasSuffix(".fill") ? "leaf.fill" : "leaf"
     }
 }
 

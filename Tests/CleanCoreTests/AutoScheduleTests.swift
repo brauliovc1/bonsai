@@ -83,4 +83,42 @@ struct AutoScheduleTests {
         #expect(decoded.lastAutoRun?.refused == [] && decoded.lastAutoRun?.plannedCount == 0)
         #expect(decoded.lowSpaceNotifiedAt == nil)
     }
+
+    /// The always-safe categories share the daily run: one on is enough for it to be due, each has its own report-only
+    /// week, and their switches and run lines round-trip; files from before them, or from a newer version, still read.
+    @Test func theCategoriesShareTheDailyRunAndRoundTrip() throws {
+        var settings = Settings()
+        #expect(!settings.anyAutoEnabled && !AutoSchedule.shouldRun(now: enabledAt, settings: settings))
+        #expect(AutoSchedule.nextRun(now: enabledAt, settings: settings) == nil)
+        settings.autoCleanSince.toolCaches = enabledAt
+        #expect(settings.anyAutoEnabled && settings.isAutoCleanEnabled(.toolCaches) && !settings.isAutoCleanEnabled(.derivedData))
+        #expect(AutoSchedule.shouldRun(now: enabledAt, settings: settings), "only a category on: still due")
+        #expect(settings.isReportOnly(.toolCaches, now: enabledAt.addingTimeInterval(6 * 86_400)))
+        #expect(!settings.isReportOnly(.toolCaches, now: enabledAt.addingTimeInterval(7 * 86_400)))
+        #expect(settings.isReportOnly(.derivedData, now: enabledAt), "off: when in doubt, nothing is deleted")
+        #expect(settings.reportOnlyEndsAt(.toolCaches) == enabledAt.addingTimeInterval(7 * 86_400))
+        #expect(settings.autoCleanSince.enabled == [.toolCaches])
+
+        settings.lastAutoRun = AutoRunSummary(date: enabledAt, reportOnly: false, worktreesIncluded: false, categories: [
+            AutoCleanRun(category: .toolCaches, reportOnly: false, plannedCount: 3, estimatedBytes: 30, cleanedCount: 2,
+                         freedBytes: 20, leftAlone: ["npm: in use"]),
+        ])
+        let data = try CleanJSON.encoder().encode(settings)
+        #expect(try CleanJSON.decoder().decode(Settings.self, from: data) == settings)
+        #expect(settings.lastAutoRun?.totalFreedBytes == 20)
+
+        let old = Data(#"{"autoEnabled":true,"lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false}}"#.utf8)
+        let decoded = try CleanJSON.decoder().decode(Settings.self, from: old)
+        #expect(decoded.autoCleanSince == AutoCleanSwitches())
+        #expect(decoded.lastAutoRun?.worktreesIncluded == true && decoded.lastAutoRun?.categories == [])
+
+        let newer = Data(#"""
+            {"autoCleanSince":{"toolCaches":"2026-01-01T00:00:00Z","gradleDaemons":"2026-01-01T00:00:00Z"},
+             "lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false,"removedCount":1,
+                            "categories":[{"category":"gradleDaemons","reportOnly":false}]}}
+            """#.utf8)
+        let fromNewer = try CleanJSON.decoder().decode(Settings.self, from: newer)
+        #expect(fromNewer.autoCleanSince.enabled == [.toolCaches], "a category this version doesn't know is ignored")
+        #expect(fromNewer.lastAutoRun?.removedCount == 1 && fromNewer.lastAutoRun?.categories == [])
+    }
 }

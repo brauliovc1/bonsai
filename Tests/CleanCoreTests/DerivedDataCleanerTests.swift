@@ -44,6 +44,24 @@ struct DerivedDataCleanerTests {
         }
     }
 
+    /// A no from `shouldContinue` (the person stopped the cleanup, the app quits) leaves that folder and the rest
+    /// untouched and unlogged, refused with why.
+    @Test func aStopLeavesTheRestUntouched() async throws {
+        let world = try DerivedDataWorld()
+        defer { world.remove() }
+        for name in ["A-aaa", "B-bbb", "C-ccc"] {
+            try world.entry(name, workspace: world.project("\(name).xcodeproj"))
+        }
+        let orphans = await world.scanner().scan().orphans
+        let turns = TurnCounter()
+        let deletion = await world.cleaner().delete(orphans) { turns.next() < 1 }
+        #expect(deletion.deleted.map(\.name) == ["A-aaa"])
+        #expect(deletion.refused.map(\.orphan.name) == ["B-bbb", "C-ccc"])
+        #expect(deletion.refused.allSatisfy { $0.reason == "the cleanup was stopped before its turn" })
+        #expect(!world.exists("A-aaa") && world.exists("B-bbb") && world.exists("C-ccc"))
+        #expect(try world.log.entries().count == 1)
+    }
+
     // Review item 8: each folder's entry is written right after its delete.
     @Test func eachDeleteIsLoggedBeforeTheNextFolder() async throws {
         let world = try DerivedDataWorld()
@@ -157,5 +175,19 @@ private final class LogCounts: @unchecked Sendable {
 
     var values: [Int] {
         lock.withLock { numbers }
+    }
+}
+
+/// Counts the turns `shouldContinue` is asked for.
+private final class TurnCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    /// The turn number, from 0.
+    func next() -> Int {
+        lock.withLock {
+            defer { count += 1 }
+            return count
+        }
     }
 }

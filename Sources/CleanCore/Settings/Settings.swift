@@ -25,6 +25,10 @@ public struct Settings: Sendable, Codable, Equatable {
     public var lastAutoRun: AutoRunSummary?
     /// When the app last showed the low-disk-space notification (at most one a day).
     public var lowSpaceNotifiedAt: Date?
+    /// Auto clean of the always-safe categories (tool caches, orphaned DerivedData, dependency folders of idle
+    /// projects): when each was turned on; nil: off. They run in auto mode's daily run, each report-only for
+    /// `reportOnlyDays` after it is turned on.
+    public var autoCleanSince: AutoCleanSwitches
 
     public init(
         scanRoots: [String] = [],
@@ -35,7 +39,8 @@ public struct Settings: Sendable, Codable, Equatable {
         reportOnlyDays: Int = 7,
         includeClaudeInAuto: Bool = false,
         lastAutoRun: AutoRunSummary? = nil,
-        lowSpaceNotifiedAt: Date? = nil
+        lowSpaceNotifiedAt: Date? = nil,
+        autoCleanSince: AutoCleanSwitches = AutoCleanSwitches()
     ) {
         self.scanRoots = scanRoots
         self.idleThresholdDays = idleThresholdDays
@@ -46,11 +51,12 @@ public struct Settings: Sendable, Codable, Equatable {
         self.includeClaudeInAuto = includeClaudeInAuto
         self.lastAutoRun = lastAutoRun
         self.lowSpaceNotifiedAt = lowSpaceNotifiedAt
+        self.autoCleanSince = autoCleanSince
     }
 
     private enum CodingKeys: String, CodingKey {
         case scanRoots, idleThresholdDays, lowSpaceWarningGB, autoEnabled, autoEnabledAt, reportOnlyDays
-        case includeClaudeInAuto, lastAutoRun, lowSpaceNotifiedAt
+        case includeClaudeInAuto, lastAutoRun, lowSpaceNotifiedAt, autoCleanSince
     }
 
     public init(from decoder: Decoder) throws {
@@ -68,6 +74,8 @@ public struct Settings: Sendable, Codable, Equatable {
             ?? defaults.includeClaudeInAuto
         lastAutoRun = try container.decodeIfPresent(AutoRunSummary.self, forKey: .lastAutoRun)
         lowSpaceNotifiedAt = try container.decodeIfPresent(Date.self, forKey: .lowSpaceNotifiedAt)
+        autoCleanSince = try container.decodeIfPresent(AutoCleanSwitches.self, forKey: .autoCleanSince)
+            ?? defaults.autoCleanSince
     }
 
     /// What makes these settings unusable; empty when they are fine. A threshold below 7 days would make
@@ -113,6 +121,22 @@ public struct Settings: Sendable, Codable, Equatable {
     /// doubt, nothing is removed.
     public func isReportOnly(now: Date) -> Bool {
         guard let end = reportOnlyEndsAt else { return true }
+        return now < end
+    }
+
+    /// Worktree auto mode or the auto clean of any always-safe category is on: the daily run has something to do.
+    public var anyAutoEnabled: Bool { autoEnabled || !autoCleanSince.enabled.isEmpty }
+
+    public func isAutoCleanEnabled(_ category: AutoCleanCategory) -> Bool { autoCleanSince[category] != nil }
+
+    /// The end of a category's report-only week, or nil while its auto clean is off.
+    public func reportOnlyEndsAt(_ category: AutoCleanCategory) -> Date? {
+        autoCleanSince[category].map { $0.addingTimeInterval(TimeInterval(reportOnlyDays) * 86_400) }
+    }
+
+    /// True inside a category's report-only week (and while it is off: when in doubt, nothing is deleted).
+    public func isReportOnly(_ category: AutoCleanCategory, now: Date) -> Bool {
+        guard let end = reportOnlyEndsAt(category) else { return true }
         return now < end
     }
 }

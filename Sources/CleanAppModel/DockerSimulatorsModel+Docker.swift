@@ -58,7 +58,8 @@ extension DockerSimulatorsModel {
         return report
     }
 
-    private func runPrune() async -> CleanupCommandReport {
+    /// The prune itself, with a scan made right before; the caller holds the cleanup guard.
+    func runPrune() async -> CleanupCommandReport {
         let current = await DockerScanner(environment: app.environment, runner: runner).scan()
         docker = current
         guard let cleaner = DockerCleaner(environment: app.environment, runner: runner) else {
@@ -81,7 +82,7 @@ extension DockerSimulatorsModel {
         return report
     }
 
-    private static func dockerReport(error: String?, result: CleanupCommandResult?) -> CleanupCommandReport {
+    static func dockerReport(error: String?, result: CleanupCommandResult?) -> CleanupCommandReport {
         CleanupCommandReport(kind: .dockerPrune, command: DockerPruneConfirmation.command, result: result, error: error)
     }
 }

@@ -75,14 +75,14 @@ struct WorktreeDetailsContent: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 KindIcon(kind: row.kind)
                 Text(row.worktree.isMain ? row.repoName : row.url.lastPathComponent)
-                    .font(.title3.weight(.semibold))
+                    .font(BonsaiFont.display(20))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             HStack(alignment: .top, spacing: 6) {
                 Text(row.folderText)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .lineLimit(4)
@@ -132,15 +132,14 @@ struct SelectionSummaryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(summary.title).font(.title3.weight(.semibold))
-            Text(summary.sizeText).monospacedDigit()
+            Text(summary.title).font(BonsaiFont.display(20))
+            Text(summary.sizeText).font(BonsaiFont.rowNumber).monospacedDigit()
             Text(summary.removableText).foregroundStyle(.secondary)
             HStack {
                 Button(summary.removableCount > 0 ? "Remove \(summary.removableCount)…" : "Remove…", role: .destructive) {
                     Task { await model.removeSelection() }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(!model.canRemoveSelection)
                 .help(model.removeDisabledReason ?? "Remove the selected worktrees that can be removed (you confirm first)")
                 Button("Clean dependencies…") { Task { await model.beginLightClean() } }

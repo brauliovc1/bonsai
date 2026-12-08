@@ -24,7 +24,7 @@ struct DockerPruneSheet: View {
 
     private func confirmPage(_ confirmation: DockerPruneConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Run the Docker prune?").font(.title2.weight(.semibold))
+            SheetTitle(systemImage: "shippingbox", title: "Run the Docker prune?")
             Text("This runs")
             Text(DockerPruneConfirmation.command)
                 .font(.system(.title3, design: .monospaced))
@@ -32,7 +32,7 @@ struct DockerPruneSheet: View {
             if let line = confirmation.commandLine {
                 Text(line)
                     .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .textSelection(.enabled)
             }
             ScrollView {
@@ -42,20 +42,20 @@ struct DockerPruneSheet: View {
                     if confirmation.isAllowed {
                         Text("Docker says up to \(DisplayText.bytes(confirmation.estimatedBytes)) could be freed. "
                             + "That is an upper bound: unused tagged images stay.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                     }
-                    Text(DockerPruneConfirmation.slowLine).foregroundStyle(.secondary)
+                    Text(DockerPruneConfirmation.slowLine).foregroundStyle(Palette.secondaryText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
             if let blocker = confirmation.blocker {
-                Label(blocker, systemImage: "nosign").foregroundStyle(.red)
+                Label(blocker, systemImage: "nosign").foregroundStyle(Palette.red)
             }
             HStack {
                 if model.isPruning {
                     ProgressView().controlSize(.small)
-                    Text("Pruning…").foregroundStyle(.secondary)
+                    Text("Pruning…").foregroundStyle(Palette.secondaryText)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { model.dismissDockerPrune() }
@@ -63,8 +63,7 @@ struct DockerPruneSheet: View {
                     .disabled(model.isPruning)
                 // Deliberately not the default button: Return never prunes.
                 Button("Prune", role: .destructive) { Task { await model.confirmDockerPrune(confirmation) } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .prominentButton(tint: Palette.emberFill)
                     .disabled(!confirmation.isAllowed || model.isPruning || model.app.isCleaningUp)
                     .help(confirmation.blocker ?? "Run \(DockerPruneConfirmation.command)")
             }

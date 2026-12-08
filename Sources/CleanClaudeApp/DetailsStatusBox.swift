@@ -17,7 +17,7 @@ struct DetailsStatusBox: View {
                 if let notes = row.notesText {
                     Text(notes)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                         .lineLimit(2)
                 }
             }
@@ -47,9 +47,8 @@ struct DetailsStatusBox: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(12)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.stroke))
+        .padding(14)
+        .cardSurface(cornerRadius: 16)
     }
 
     @ViewBuilder
@@ -58,8 +57,7 @@ struct DetailsStatusBox: View {
         switch row.fix {
         case .remove:
             Button(WorktreeFix.remove.title, role: .destructive) { Task { await model.beginRemoval([row.id]) } }
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(busy || !row.canRemove)
                 .help(busy ? model.app.busySentence : "Remove this worktree (you confirm first). Its branch is kept.")
         case .prune:
@@ -67,7 +65,7 @@ struct DetailsStatusBox: View {
                 .disabled(busy)
         case .cleanDependencies:
             Button(WorktreeFix.cleanDependencies.title) { Task { await model.beginLightClean([row.id]) } }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
                 .disabled(busy || row.dependencies == .measured(nil))
                 .help(row.dependencies == .measured(nil)
                     ? "No dependency or build folders to clean here."

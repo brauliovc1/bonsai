@@ -234,17 +234,24 @@ struct OverviewModelTests {
         #expect(!world.overview.isRefreshing)
     }
 
-    /// The bar: used space, the part Bonsai can free inside it, free space; never more to free than is used.
-    @Test func theBarSplitsUsedSpace() {
+    /// The bar: the free space Bonsai would leave, free now and what it can free; used space it can't free (macOS,
+    /// apps, your files) isn't in it, and the disk's fullness is words. Never more to free than is used.
+    @Test func theBarDrawsTheFreeSpaceAfterCleaning() {
         let gib: Int64 = 1024 * 1024 * 1024
         guard let space = SpaceBreakdown(free: 22 * gib, total: 460 * gib, canFree: 140 * gib) else {
             Issue.record("a known disk has a breakdown")
             return
         }
         #expect(space.usedBytes == 438 * gib)
-        #expect(abs(space.usedFraction + space.canFreeFraction + space.freeFraction - 1) < 1e-9)
+        #expect(space.afterBytes == 162 * gib, "the bar's length: free after cleaning")
+        #expect(abs(space.freeFraction + space.canFreeFraction - 1) < 1e-9)
+        #expect(abs(space.canFreeFraction - 140.0 / 162.0) < 1e-9)
+        #expect(space.usedPercent == 95)
         #expect(space.canFreeText == "Can free 140.0 GB")
+        #expect(space.afterText == "162.0 GB free after cleaning")
         #expect(SpaceBreakdown(free: 10 * gib, total: 20 * gib, canFree: 50 * gib)?.canFreeBytes == 10 * gib)
+        let full = SpaceBreakdown(free: 0, total: 20 * gib, canFree: 0)
+        #expect(full?.canFreeFraction == 0 && full?.freeFraction == 0, "a full disk with nothing to free has no bar")
         #expect(SpaceBreakdown(free: nil, total: 20 * gib, canFree: 0) == nil)
     }
 }

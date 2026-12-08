@@ -9,8 +9,7 @@ struct LightCleanReportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(report.summary)
-                .font(.title2.weight(.semibold))
+            ResultHeader(summary: report.summary, freedBytes: report.measuredFreedBytes, succeeded: report.deletedCount > 0)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(report.outcomes) { outcome in
@@ -23,12 +22,13 @@ struct LightCleanReportView: View {
             Text("Freed space is measured from the disk, so it can be lower than the estimate "
                 + "(files shared with other folders stay until the last copy goes).")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text(LightCleanConfirmation.nextTimeLine)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             HStack {
                 Spacer()
                 Button("Done", action: done)
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -46,14 +46,14 @@ private struct OutcomeView: View {
             )
             if let error = outcome.error {
                 Label("Nothing was deleted: \(error)", systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Palette.red)
             }
             ForEach(outcome.folders) { folder in
                 FolderResultView(folder: folder)
             }
             ForEach(outcome.warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.orange)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -77,7 +77,7 @@ private struct FolderResultView: View {
     private var detail: String {
         switch folder.status {
         case .deleted(let freed):
-            "Deleted. Freed \(DisplayText.bytes(freed)) (estimate \(DisplayText.bytes(folder.estimatedBytes)))."
+            FreedText.line("Deleted", freed: freed, estimate: folder.estimatedBytes)
         case .refused(let why): "Refused, left alone: \(why)"
         case .failed(let message): "Failed: \(message)"
         }

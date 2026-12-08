@@ -3,8 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Draws Bonsai's app icon: the menu-bar glyph's silhouette (Sources/CleanClaudeApp/BonsaiGlyph.swift) in
-// colour on a macOS rounded square. `make icon` builds and runs it, then turns the PNGs into
+// Draws Bonsai's app icon: the menu-bar glyph's silhouette (Sources/CleanClaudeApp/BonsaiGlyph.swift) in light
+// on a deep jade macOS rounded square. `make icon` builds and runs it, then turns the PNGs into
 // Resources/AppIcon.icns with iconutil:
 //
 //   swiftc -swift-version 6 -parse-as-library -o build/icon/make-icon \
@@ -66,10 +66,12 @@ enum MakeIcon {
     }
 }
 
-/// The picture on a 1024 canvas (y down): Apple's macOS grid puts the 824-point rounded square 100 points in.
+/// The picture on a 1024 canvas (y down): Apple's macOS grid puts the 824-point rounded square 100 points in. A deep
+/// jade square lit from the top left, a pale disc, and the bonsai in light: mint foliage, a pale bark trunk, a celadon
+/// pot. The same garden as the app's Overview, so the Dock and the window look like one thing.
 struct IconArt {
     let context: CGContext
-    /// Shadows and the small highlights; left out at 16 and 32 pixels, where they only blur the shape.
+    /// Shadows, the glass edge and the small highlights; left out at 16 and 32 pixels, where they only blur the shape.
     let detailed: Bool
 
     static let body = CGRect(x: 100, y: 100, width: 824, height: 824)
@@ -78,49 +80,74 @@ struct IconArt {
         let square = Self.squircle(in: Self.body)
         if detailed {
             context.saveGState()
-            context.setShadow(offset: CGSize(width: 0, height: 12), blur: 24, color: color(0x000000, 0.28))
+            context.setShadow(offset: CGSize(width: 0, height: 12), blur: 24, color: color(0x000000, 0.3))
             context.addPath(square)
-            context.setFillColor(color(0xF6E9D2))
+            context.setFillColor(color(0x15523A))
             context.fillPath()
             context.restoreGState()
         }
         context.saveGState()
         context.addPath(square)
         context.clip()
-        gradient([color(0xFFF7E8), color(0xF1DDBB)], from: CGPoint(x: 512, y: 100), to: CGPoint(x: 512, y: 924))
+        gradient([color(0x2F9467), color(0x176B48), color(0x0C3D29)], from: CGPoint(x: 200, y: 120), to: CGPoint(x: 820, y: 924))
+        if detailed {
+            // Light from the top left.
+            radial(color(0xFFFFFF, 0.2), at: CGPoint(x: 300, y: 230), radius: 520)
+            // The disc the tree stands against.
+            fill(CGPath(ellipseIn: CGRect(x: 512 - 300, y: 470 - 300, width: 600, height: 600), transform: nil),
+                 color(0xD6F5E2, 0.13))
+        }
         drawTree()
         context.restoreGState()
+        if detailed {
+            // A glass edge: bright along the top, fading down.
+            context.saveGState()
+            context.addPath(square)
+            context.setLineWidth(6)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            gradient([color(0xFFFFFF, 0.45), color(0xFFFFFF, 0.04), color(0xFFFFFF, 0.12)],
+                     from: CGPoint(x: 512, y: 100), to: CGPoint(x: 512, y: 924))
+            context.restoreGState()
+        }
     }
 
     private func drawTree() {
         // The glyph's 64 grid, its shape centred in the square with room around it.
         context.saveGState()
         // A little larger at 16 and 32 pixels, where every pixel of the shape counts.
-        let unit: CGFloat = detailed ? 11.4 : 12.6
-        context.translateBy(x: 512 - 31 * unit, y: 530 - 30 * unit)
+        let unit: CGFloat = detailed ? 11.2 : 12.8
+        context.translateBy(x: 512 - 31 * unit, y: 524 - 30 * unit)
         context.scaleBy(x: unit, y: unit)
 
         if detailed {
-            fill(CGPath(ellipseIn: CGRect(x: 13, y: 55.2, width: 38, height: 4), transform: nil), color(0x7A5530, 0.22))
+            fill(CGPath(ellipseIn: CGRect(x: 12, y: 55.4, width: 40, height: 4), transform: nil), color(0x04190F, 0.35))
         }
         // Back to front: pot, soil, trunk (its foot hidden behind the rim), rim, foliage.
         let pot = BonsaiGlyph.pot()
-        shaded(pot, base: color(0x2E4A66), light: color(0x4A7096), shift: CGSize(width: -0.8, height: -0.9))
+        shaded(pot, base: color(0x7FBFA9), light: color(0xB9E6D4), shift: CGSize(width: -0.8, height: -0.9))
         if detailed {
-            fill(CGPath(ellipseIn: CGRect(x: 17, y: 43.2, width: 30, height: 2), transform: nil), color(0x3B2A1E))
+            fill(CGPath(ellipseIn: CGRect(x: 17, y: 43.2, width: 30, height: 2), transform: nil), color(0x2B4A35))
         }
         clipped(to: CGPath(rect: CGRect(x: 0, y: 0, width: BonsaiGlyph.grid, height: 46), transform: nil)) {
-            shaded(BonsaiGlyph.trunk(), base: color(0x4F3424), light: color(0x86603F), shift: CGSize(width: -0.7, height: -0.4))
+            shaded(BonsaiGlyph.trunk(), base: color(0xB98D66), light: color(0xEBD3B5), shift: CGSize(width: -0.7, height: -0.4))
         }
         fill(CGPath(roundedRect: CGRect(x: 13, y: 44, width: 38, height: 4.5), cornerWidth: 1.5, cornerHeight: 1.5,
-                    transform: nil), color(0x5A82A8))
+                    transform: nil), color(0xCDEFE2))
 
         for pad in BonsaiGlyph.foliage() {
-            shaded(pad, base: color(0x2C7438), light: color(0x5BAE4C), shift: CGSize(width: -0.9, height: -1.4))
+            if detailed {
+                // Each pad casts a soft shadow on what is behind it.
+                context.saveGState()
+                context.setShadow(offset: CGSize(width: 0, height: 0.9), blur: 1.6, color: color(0x04190F, 0.45))
+                fill(pad, color(0x7FD3A0))
+                context.restoreGState()
+            }
+            shaded(pad, base: color(0x7FD3A0), light: color(0xD9F7E3), shift: CGSize(width: -0.9, height: -1.4))
             if detailed {
                 clipped(to: pad) {
-                    var move = CGAffineTransform(translationX: -2.4, y: -3.0)
-                    fill(pad.copy(using: &move) ?? pad, color(0x9AD983, 0.55))
+                    var move = CGAffineTransform(translationX: -2.2, y: -2.8)
+                    fill(pad.copy(using: &move) ?? pad, color(0xFFFFFF, 0.45))
                 }
             }
         }
@@ -148,6 +175,13 @@ struct IconArt {
         context.addPath(path)
         context.setFillColor(fillColor)
         context.fillPath()
+    }
+
+    private func radial(_ tint: CGColor, at center: CGPoint, radius: CGFloat) {
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let clear = tint.copy(alpha: 0) ?? tint
+        guard let gradient = CGGradient(colorsSpace: space, colors: [tint, clear] as CFArray, locations: nil) else { return }
+        context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
     }
 
     private func gradient(_ colors: [CGColor], from start: CGPoint, to end: CGPoint) {

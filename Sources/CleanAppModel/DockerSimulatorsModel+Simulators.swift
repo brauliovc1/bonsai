@@ -62,7 +62,9 @@ extension DockerSimulatorsModel {
         return report
     }
 
-    private func runDelete(confirmed: [SimulatorDevice], estimatedBytes: Int64) async -> CleanupCommandReport {
+    /// The delete itself, refused unless the unavailable devices are exactly `confirmed`; the caller holds the cleanup
+    /// guard.
+    func runDelete(confirmed: [SimulatorDevice], estimatedBytes: Int64) async -> CleanupCommandReport {
         guard let cleaner = SimulatorCleaner(environment: app.environment, runner: runner) else {
             return Self.simulatorsReport(error: "There is no Xcode (xcrun) to run it with.", result: nil)
         }
@@ -83,7 +85,7 @@ extension DockerSimulatorsModel {
         return report
     }
 
-    private static func simulatorsReport(error: String?, result: CleanupCommandResult?) -> CleanupCommandReport {
+    static func simulatorsReport(error: String?, result: CleanupCommandResult?) -> CleanupCommandReport {
         CleanupCommandReport(kind: .simulatorsDelete, command: SimulatorsConfirmation.command, result: result, error: error)
     }
 }

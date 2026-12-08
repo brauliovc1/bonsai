@@ -8,8 +8,7 @@ struct RemovalReportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(report.summary)
-                .font(.title2.weight(.semibold))
+            ResultHeader(summary: report.summary, freedBytes: report.measuredFreedBytes, succeeded: report.removedCount > 0)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(report.outcomes) { outcome in
@@ -22,12 +21,13 @@ struct RemovalReportView: View {
             Text("Freed space is measured from the disk, so it can be lower than the estimate "
                 + "(files shared with other folders stay until the last copy goes).")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text(RemovalConfirmation.keptLine)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             HStack {
                 Spacer()
                 Button("Done", action: done)
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -40,19 +40,18 @@ private struct OutcomeView: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icon)
-                .foregroundStyle(outcome.removed ? .green : outcome.changedSinceConfirmed ? .orange : .red)
+                .foregroundStyle(outcome.removed ? Palette.jadeText : outcome.changedSinceConfirmed ? Palette.orange : Palette.red)
             VStack(alignment: .leading, spacing: 3) {
                 ItemHeader(item: outcome.item)
                 if outcome.removed {
-                    Text("Removed. Freed \(DisplayText.bytes(outcome.freedBytes)) "
-                        + "(estimate \(DisplayText.bytes(outcome.item.estimatedBytes))).")
+                    Text(FreedText.line("Removed", freed: outcome.freedBytes, estimate: outcome.item.estimatedBytes))
                 } else if let error = outcome.error {
                     Text(outcome.changedSinceConfirmed ? error : "Not removed: \(error)")
-                        .foregroundStyle(outcome.changedSinceConfirmed ? .orange : .red)
+                        .foregroundStyle(outcome.changedSinceConfirmed ? Palette.orange : Palette.red)
                 }
                 ForEach(outcome.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Palette.orange)
                 }
             }
         }

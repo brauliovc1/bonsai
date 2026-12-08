@@ -9,10 +9,10 @@ struct NothingLine: View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: "checkmark.circle").foregroundStyle(Palette.green)
+            Image(systemName: "leaf").foregroundStyle(Palette.jadeText)
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.secondaryText)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -26,8 +26,10 @@ struct LightCleanSheet: View {
 
     private func confirmPage(_ confirmation: LightCleanConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(confirmation.cleanable.isEmpty ? "Nothing to delete" : "\(confirmation.deleteButtonTitle)?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "shippingbox", tone: confirmation.cleanable.isEmpty ? .orange : .green,
+                title: confirmation.cleanable.isEmpty ? "Nothing to delete" : "\(confirmation.deleteButtonTitle)?"
+            )
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(confirmation.cleanable) { item in
@@ -55,9 +57,9 @@ struct LightCleanSheet: View {
                         .fontWeight(.semibold)
                 }
                 Text(LightCleanConfirmation.permanentLine)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                 Text(LightCleanConfirmation.nextTimeLine)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             buttons(confirmation)
         }
@@ -68,7 +70,7 @@ struct LightCleanSheet: View {
             if model.isLightCleaning {
                 ProgressView().controlSize(.small)
                 Text("Cleaning \(min(model.lightCleansDone + 1, confirmation.cleanable.count)) of \(confirmation.cleanable.count)…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             Button("Cancel", role: .cancel) { model.dismissLightClean() }
@@ -79,8 +81,7 @@ struct LightCleanSheet: View {
                 Button(confirmation.deleteButtonTitle, role: .destructive) {
                     Task { await model.confirmLightClean(confirmation) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(model.isLightCleaning || model.app.isCleaningUp)
             }
         }
@@ -112,7 +113,7 @@ private struct CleanableItemView: View {
                         systemImage: "info.circle"
                     )
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                 }
             }
             SkippedList(skipped: item.skipped, unreadable: item.unreadable)
@@ -135,7 +136,7 @@ private struct LeftAloneItemView: View {
             }
             SkippedList(skipped: item.skipped, unreadable: item.unreadable)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.secondaryText)
         .opacity(0.85)
     }
 }
@@ -153,12 +154,12 @@ private struct SkippedList: View {
                 Image(systemName: "nosign")
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.secondaryText)
         }
         ForEach(unreadable, id: \.self) { folder in
             Label("\(folder) couldn't be read; nothing below it was looked at.", systemImage: "exclamationmark.triangle")
                 .font(.callout)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Palette.orange)
         }
     }
 }

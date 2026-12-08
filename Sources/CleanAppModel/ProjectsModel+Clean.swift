@@ -10,7 +10,12 @@ extension ProjectsModel {
     /// became unknown, is listed as changed and not deleted unless the user ticks it (`setIncluded`).
     public func prepareClean(_ ids: Set<ProjectRow.ID>) async -> ProjectsConfirmation {
         let chosen = rows.filter { ids.contains($0.id) }
-        let autoPicked = Set(chosen.map(\.path).filter { self.autoPicked.contains($0) })
+        return await prepareClean(rows: chosen, autoPicked: Set(chosen.map(\.path).filter { self.autoPicked.contains($0) }))
+    }
+
+    /// The sheet for these rows, shown or not. `autoPicked`: the rows picked for being idle (the one review and auto
+    /// mode pick all of theirs that way), so one no longer idle long enough is listed as changed, not deleted.
+    func prepareClean(rows chosen: [ProjectRow], autoPicked: Set<ProjectRow.ID>) async -> ProjectsConfirmation {
         guard !chosen.isEmpty else { return ProjectsConfirmation(items: []) }
         let looked = await LightCleanFlow(app: app).look(at: chosen.map(\.worktree))
         let threshold = self.threshold
@@ -82,7 +87,7 @@ extension ProjectsModel {
         isCleaning = true
         cleansDone = 0
         let finished = await app.cleaningUp {
-            await LightCleanFlow(app: app).clean(items) { cleansDone += 1 }
+            await LightCleanFlow(app: app).clean(items, onEach: { cleansDone += 1 })
         }
         let busy = app.busyReason
         let outcomes = finished ?? items.map {
@@ -92,14 +97,22 @@ extension ProjectsModel {
         cleanReport = report
         isCleaning = false
         if finished != nil {
-            // The log entries this clean wrote name these projects; they are looked at once, here.
-            isFinishingClean = true
-            await app.cleanupFinished(rescanWorktrees: false, touched: items.map(\.worktree))
-            isFinishingClean = false
-            let paths = Set(items.map(\.worktree.path)).union(namedByLog)
-            namedByLog = []
-            await rescan(paths)
+            await finishClean(of: items.map(\.worktree)) {
+                await app.cleanupFinished(rescanWorktrees: false, touched: items.map(\.worktree))
+            }
         }
         return report
+    }
+
+    /// After a clean of these checkouts (here, in the one review or in auto mode): `afterCleanup` reads the log and the
+    /// free space again and measures them again; the projects the log entries it reads name are kept for the one look
+    /// that follows, at these checkouts and those projects.
+    func finishClean(of checkouts: [Worktree], afterCleanup: () async -> Void) async {
+        isFinishingClean = true
+        await afterCleanup()
+        isFinishingClean = false
+        let paths = Set(checkouts.map(\.path)).union(namedByLog)
+        namedByLog = []
+        await rescan(paths)
     }
 }

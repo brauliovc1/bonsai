@@ -9,6 +9,8 @@ struct WorktreeListRow: View {
     let row: WorktreeRow
     let showsActivity: Bool
     var showsRepo = false
+    /// The largest size in the list: each row draws its size as a share of it, so the biggest wins stand out.
+    var maxBytes: Int64?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -32,8 +34,15 @@ struct WorktreeListRow: View {
                     .lineLimit(1)
                     .frame(width: WorktreeColumns.activity, alignment: .trailing)
             }
-            SizeText(bytes: row.sizeBytes, isMeasuring: row.isMeasuringSize)
-                .frame(width: WorktreeColumns.size, alignment: .trailing)
+            VStack(alignment: .trailing, spacing: 5) {
+                SizeText(bytes: row.sizeBytes, isMeasuring: row.isMeasuringSize)
+                    .font(BonsaiFont.listNumber)
+                if let share {
+                    SizeShareBar(share: share, tone: row.canRemove ? .green : .grey)
+                        .frame(width: 56, height: 4)
+                }
+            }
+            .frame(width: WorktreeColumns.size, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
                 StatusChip(words: row.chip)
                 if let notes = row.notesText {
@@ -47,8 +56,31 @@ struct WorktreeListRow: View {
             .frame(width: WorktreeColumns.status, alignment: .leading)
             .help(row.reasonsHelp)
         }
-        .padding(.leading, showsRepo ? 0 : WorktreeColumns.indent)
-        .padding(.vertical, 3)
+        .padding(.leading, showsRepo ? 8 : WorktreeColumns.indent)
+        .padding(.trailing, 10)
+        .padding(.vertical, 5)
+    }
+
+    private var share: Double? {
+        guard let bytes = row.sizeBytes, let maxBytes, maxBytes > 0, !row.isMeasuringSize else { return nil }
+        return Double(bytes) / Double(maxBytes)
+    }
+}
+
+/// A size as a thin bar of the largest one: green when the worktree can go, grey when it stays.
+struct SizeShareBar: View {
+    let share: Double
+    let tone: StatusTone
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .trailing) {
+                Capsule().fill(Palette.track)
+                Capsule().fill(tone == .green ? Palette.leaf : Palette.slate)
+                    .frame(width: max(proxy.size.width * min(max(share, 0), 1), 3))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -67,8 +99,8 @@ struct KindIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 13))
-            .foregroundStyle(.secondary)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(kind == .claude ? Palette.orange : Palette.secondaryText)
             .frame(width: 20)
             .help(name)
             .accessibilityLabel(name)

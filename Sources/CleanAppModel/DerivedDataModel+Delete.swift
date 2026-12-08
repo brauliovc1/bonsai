@@ -24,6 +24,17 @@ extension DerivedDataModel {
         return DerivedDataConfirmation(root: fresh.root, refusal: fresh.refusal, items: items)
     }
 
+    /// A scan made now, and every orphan it finds: what auto mode and the low-space notification's Clean take.
+    func prepareDeleteOfEveryOrphan() async -> DerivedDataConfirmation {
+        await refresh()
+        guard let fresh = report else { return DerivedDataConfirmation(root: "", refusal: nil, items: []) }
+        let items = fresh.refusal != nil ? [] : fresh.entries.compactMap { entry -> DerivedDataConfirmation.Item? in
+            guard entry.orphan != nil else { return nil }
+            return Self.item(DerivedDataRow(entry: entry), now: entry, leftAlone: nil)
+        }
+        return DerivedDataConfirmation(root: fresh.root, refusal: fresh.refusal, items: items)
+    }
+
     /// Opens the sheet for the orphaned rows among `ids` (default: the selection; read-only rows don't count)
     /// and fills it once the scan is done.
     public func beginDelete(_ ids: Set<DerivedDataRow.ID>? = nil) async {
@@ -60,8 +71,7 @@ extension DerivedDataModel {
         guard !items.isEmpty, !isDeleting else { return DerivedDataCleanupReport(outcomes: [], measuredFreedBytes: nil, warnings: []) }
         isDeleting = true
         deletesDone = 0
-        let cleaner = DerivedDataCleaner(environment: app.environment)
-        let deletion = await app.cleaningUp { await cleaner.delete(items.compactMap(\.orphan)) }
+        let deletion = await app.cleaningUp { await runDelete(items) }
         let report = Self.report(for: items, deletion: deletion, busy: app.busyReason)
         cleanupReport = report
         selection.subtract(report.outcomes.filter(\.isDeleted).map(\.id))
@@ -73,8 +83,25 @@ extension DerivedDataModel {
         return report
     }
 
+    /// Deletes these confirmed orphans through `DerivedDataCleaner`, which checks each one again right before it
+    /// deletes it; the caller holds the cleanup guard. Asked before each folder: whether the app is quitting, then
+    /// `keepGoing`. `onEach` runs as each folder's turn comes.
+    func runDelete(
+        _ items: [DerivedDataConfirmation.Item],
+        keepGoing: @escaping @Sendable () async -> Bool = { true },
+        onEach: @escaping @MainActor () -> Void = {}
+    ) async -> DerivedDataDeletion {
+        let cleaner = DerivedDataCleaner(environment: app.environment)
+        let app = app
+        return await cleaner.delete(items.compactMap(\.orphan)) {
+            guard await !app.isQuitting, await keepGoing() else { return false }
+            await onEach()
+            return true
+        }
+    }
+
     /// `busy`: why nothing ran when `deletion` is nil (another cleanup holds the guard).
-    private static func report(
+    static func report(
         for items: [DerivedDataConfirmation.Item],
         deletion: DerivedDataDeletion?,
         busy: String
@@ -101,7 +128,7 @@ extension DerivedDataModel {
         return DerivedDataCleanupReport(outcomes: outcomes, measuredFreedBytes: deletion.freedBytes, warnings: deletion.warnings)
     }
 
-    private static func item(_ row: DerivedDataRow, now: DerivedDataEntry?, leftAlone: String?) -> DerivedDataConfirmation.Item {
+    static func item(_ row: DerivedDataRow, now: DerivedDataEntry?, leftAlone: String?) -> DerivedDataConfirmation.Item {
         DerivedDataConfirmation.Item(
             folder: row.id,
             name: row.name,

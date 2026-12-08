@@ -1,14 +1,16 @@
 import AppKit
 import CleanAppModel
 
-/// The menu-bar label as one image: the bonsai glyph and, after it, a thin rounded bar filled to the part
-/// of the disk in use.
+/// The menu-bar label as one image: the bonsai glyph and, after it, a thin rounded bar filled with what Bonsai can
+/// free, on the Overview bar's scale (`MenuBarModel.fillFraction`): empty when there is nothing to prune. Used space
+/// Bonsai can't free isn't drawn.
 ///
 /// A MenuBarExtra label is drawn as a template image unless its image says otherwise, and a template has no
 /// colour. So in the normal state the image is a template (the menu bar tints it for its light or dark
 /// look); below the low-space warning it is not, and the drawing picks its own ink: the label colour of
 /// the appearance it is drawn in (the drawing handler runs at draw time, in the status item's appearance)
-/// with the fill in system orange, or red under half the warning.
+/// with the whole bar in system orange, or red under half the warning, so the warning shows even when there is
+/// little to free.
 enum MenuBarImage {
     static let glyphSize: CGFloat = 16
     static let gap: CGFloat = 3
@@ -21,7 +23,7 @@ enum MenuBarImage {
         let image = NSImage(size: size, flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let ink = isTemplate ? CGColor(gray: 0, alpha: 1) : NSColor.labelColor.cgColor
-            draw(in: context, ink: ink, fillColor: fillColor(level) ?? ink, fill: fill)
+            draw(in: context, ink: ink, barColor: fillColor(level) ?? ink, fill: fill)
             return true
         }
         image.isTemplate = isTemplate
@@ -38,8 +40,9 @@ enum MenuBarImage {
         }
     }
 
-    /// Glyph at the left, bar centred on the right, in a flipped context of `size`.
-    private static func draw(in context: CGContext, ink: CGColor, fillColor: CGColor, fill: Double) {
+    /// Glyph at the left, bar centred on the right, in a flipped context of `size`. `barColor` is the ink normally and
+    /// the warning colour when space is low: then the track and the outline take it too.
+    private static func draw(in context: CGContext, ink: CGColor, barColor: CGColor, fill: Double) {
         context.saveGState()
         let scale = glyphSize / BonsaiGlyph.grid
         context.scaleBy(x: scale, y: scale)
@@ -48,6 +51,7 @@ enum MenuBarImage {
         context.fillPath()
         context.restoreGState()
 
+        let warning = barColor != ink
         let bar = CGRect(
             x: glyphSize + gap, y: (glyphSize - barSize.height) / 2, width: barSize.width, height: barSize.height
         )
@@ -56,9 +60,9 @@ enum MenuBarImage {
         context.saveGState()
         context.addPath(track)
         context.clip()
-        context.setFillColor(ink.copy(alpha: ink.alpha * 0.2) ?? ink)
+        context.setFillColor(barColor.copy(alpha: barColor.alpha * (warning ? 0.35 : 0.2)) ?? barColor)
         context.fill(bar)
-        context.setFillColor(fillColor)
+        context.setFillColor(barColor)
         context.fill(CGRect(x: bar.minX, y: bar.minY, width: bar.width * fill, height: bar.height))
         context.restoreGState()
 
@@ -67,7 +71,7 @@ enum MenuBarImage {
             transform: nil
         )
         context.addPath(outline)
-        context.setStrokeColor(ink.copy(alpha: ink.alpha * 0.6) ?? ink)
+        context.setStrokeColor(barColor.copy(alpha: barColor.alpha * (warning ? 0.9 : 0.6)) ?? barColor)
         context.setLineWidth(1)
         context.strokePath()
     }

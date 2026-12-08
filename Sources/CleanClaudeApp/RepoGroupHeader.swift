@@ -2,15 +2,16 @@ import CleanAppModel
 import SwiftUI
 
 /// A repo's header in the Worktrees list: the repo folder itself, never a row and never removable (PLAN §8.4).
-/// "aitiu0  repo folder 120 MB · 2 worktrees, 3.7 GB · last commit 10 weeks ago", with "Clean dependencies…"
-/// when the folder has dependency or build folders and "Remove all N" when the group has worktrees that can go.
-/// The chevron collapses the group.
+/// "atlas  3 of 4 can go · 5.9 GB   repo folder 896 MB · last commit 8 weeks ago", with "Clean dependencies…" as a
+/// quiet link when the folder has dependency or build folders, and "Remove 3" when the group has worktrees that can
+/// go. The chevron collapses the group. What can go comes first; the repo folder's facts are quieter after it.
 struct RepoGroupHeader: View {
     let model: WorktreesModel
     let group: WorktreeGroup
 
     var body: some View {
         let expanded = model.isExpanded(group.repoPath)
+        let removable = group.removableRows
         HStack(spacing: 8) {
             Button { model.toggleExpanded(group.repoPath) } label: {
                 Image(systemName: "chevron.right")
@@ -24,32 +25,61 @@ struct RepoGroupHeader: View {
             .help(expanded ? "Hide this repo's worktrees" : "Show this repo's worktrees")
             .accessibilityLabel(expanded ? "Collapse \(group.name)" : "Expand \(group.name)")
             Image(systemName: "folder.fill")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text(group.name)
-                .font(.headline)
+                .font(BonsaiFont.section)
+                .lineLimit(1)
+                .layoutPriority(2)
+            canGoText(removable)
                 .lineLimit(1)
                 .layoutPriority(1)
-            Text(group.headerDetail)
-                .foregroundStyle(.secondary)
+            Text(folderFacts)
+                .foregroundStyle(Palette.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .monospacedDigit()
             Spacer(minLength: 8)
             if let bytes = group.dependencyBytes {
                 Button("Clean dependencies…") { Task { await model.cleanDependencies(of: group) } }
+                    .buttonStyle(.link)
                     .help("Delete the repo folder's dependency and build folders (\(DisplayText.bytes(bytes))); you confirm first.")
                     .disabled(model.app.isCleaningUp)
             }
-            let removable = group.removableRows
             if !removable.isEmpty {
-                Button("Remove all \(removable.count)") { Task { await model.removeAll(in: group) } }
+                Button("Remove \(removable.count)") { Task { await model.removeAll(in: group) } }
+                    .glassButton()
                     .help(removeAllHelp(removable))
                     .disabled(model.app.isCleaningUp)
             }
         }
+        .monospacedDigit()
         .controlSize(.small)
-        .padding(.vertical, 4)
-        .help("\(group.folderText)\n\(WorktreeStatusText.repoFolderSentence)")
+        .padding(.leading, 4)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .help("\(group.folderText)\n\(group.headerDetail)\n\(WorktreeStatusText.repoFolderSentence)")
+    }
+
+    /// "3 of 4 can go · 5.9 GB" (or "4 worktrees" when none can).
+    private func canGoText(_ removable: [WorktreeRow]) -> Text {
+        let shown = group.rows.count
+        guard !removable.isEmpty else {
+            return Text(DisplayText.worktrees(shown)).foregroundStyle(.secondary)
+        }
+        let bytes = removable.compactMap(\.sizeBytes).reduce(0, +)
+        let count = removable.count == shown ? "\(removable.count) can go" : "\(removable.count) of \(shown) can go"
+        return Text("\(count) · \(DisplayText.bytes(bytes))").fontWeight(.medium).foregroundStyle(Palette.jadeText)
+    }
+
+    /// "repo folder 896 MB · last commit 8 weeks ago".
+    private var folderFacts: String {
+        var parts: [String] = []
+        if let main = group.main {
+            parts.append(main.isMeasuringSize ? "repo folder measuring…" : "repo folder \(DisplayText.bytes(main.sizeBytes))")
+            if let commit = main.lastCommit {
+                parts.append("last commit \(DisplayText.timeAgo(commit.date, now: main.now))")
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func removeAllHelp(_ rows: [WorktreeRow]) -> String {

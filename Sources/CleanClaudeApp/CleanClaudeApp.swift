@@ -36,6 +36,18 @@ struct CleanClaudeApp: App {
             appName: AppInfo.name
         )
         _models = State(initialValue: models)
+        // A notification's buttons: Clean runs the always-safe set in the background and reports; Review opens the main
+        // window on the Overview with the one review over it.
+        notifier.act = { [cleanAll = models.cleanAll] action in
+            switch action {
+            case .cleanSafeSet:
+                Task { await cleanAll.cleanSafeSet() }
+            case .review:
+                navigation.show(.overview)
+                cleanAll.requestReview()
+                WindowOpener.shared.openMainWindow()
+            }
+        }
         app.requestRefresh()
         models.menuBar.startRefreshing()
         models.autoScheduler.start(
@@ -48,7 +60,7 @@ struct CleanClaudeApp: App {
         MenuBarExtra {
             MenuContentView(
                 app: models.app, autoMode: models.autoMode, menuBar: models.menuBar, overview: models.overview,
-                navigation: models.navigation
+                navigation: models.navigation, cleanAll: models.cleanAll
             )
         } label: {
             MenuBarLabel(model: models.menuBar)

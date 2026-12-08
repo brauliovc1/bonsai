@@ -24,7 +24,7 @@ struct ProjectNameCell: View {
                 .foregroundStyle(.secondary)
                 .help(isExpanded ? "Hide this repo's projects" : "Show this repo's projects")
                 .accessibilityLabel(isExpanded ? "Collapse \(group.name)" : "Expand \(group.name)")
-                Text(group.name).fontWeight(.semibold).layoutPriority(1)
+                Text(group.name).font(BonsaiFont.display(15)).layoutPriority(1)
                 Text(group.countText).foregroundStyle(.secondary)
             }
             .lineLimit(1)
@@ -54,12 +54,13 @@ struct ProjectSizeCell: View {
         switch item {
         case .group(let group):
             Text(group.sizeText)
+                .font(BonsaiFont.display(14))
                 .monospacedDigit()
-                .fontWeight(.semibold)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .help("The shown projects together")
         case .project(let row):
             Text(row.sizeText)
+                .font(BonsaiFont.listNumber)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .help(row.foldersHelp)
@@ -74,7 +75,7 @@ struct ProjectStatusCell: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Badge(text: row.statusText, color: color)
+            Badge(text: row.statusText, tone: tone)
             if let note = row.recentNote {
                 Text(note)
                     .foregroundStyle(.secondary)
@@ -89,12 +90,12 @@ struct ProjectStatusCell: View {
         .help(row.statusHelp)
     }
 
-    private var color: Color {
+    private var tone: StatusTone {
         switch row.status {
         case .ready: .green
         case .recent: .blue
-        case .idleUnknown: .secondary
-        case .blocked, .usedElsewhere: .purple
+        case .idleUnknown: .grey
+        case .blocked, .usedElsewhere: .orange
         }
     }
 }

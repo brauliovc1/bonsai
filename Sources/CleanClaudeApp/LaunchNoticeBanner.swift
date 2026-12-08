@@ -9,7 +9,7 @@ struct LaunchNoticeBanner: View {
     var body: some View {
         if let notice = app.launchNotice {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "info.circle.fill").foregroundStyle(.blue)
+                Image(systemName: "info.circle.fill").foregroundStyle(Palette.blue)
                 Text(notice)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -20,7 +20,7 @@ struct LaunchNoticeBanner: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(.blue.opacity(0.10), ignoresSafeAreaEdges: [])
+            .background(Palette.tint(.blue), ignoresSafeAreaEdges: [])
         }
     }
 }

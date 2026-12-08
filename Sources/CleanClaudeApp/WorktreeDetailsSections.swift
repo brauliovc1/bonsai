@@ -14,7 +14,7 @@ struct DetailsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(BonsaiFont.display(14)).foregroundStyle(Palette.secondaryText)
             content
         }
     }
@@ -32,7 +32,7 @@ struct DetailRow<Value: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+            Text(label).foregroundStyle(Palette.secondaryText).frame(width: 96, alignment: .leading)
             value.frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.callout)

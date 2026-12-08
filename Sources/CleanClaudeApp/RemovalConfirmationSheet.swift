@@ -28,12 +28,14 @@ struct RemovalConfirmationSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             // Remove… is offered only for worktrees that can go, so "nothing" here means they changed since the
             // last scan; each one below says why.
-            Text(confirmation.allowed.isEmpty ? "These can't be removed now" : "\(confirmation.removeButtonTitle)?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "arrow.triangle.branch", tone: confirmation.allowed.isEmpty ? .orange : .green,
+                title: confirmation.allowed.isEmpty ? "These can't be removed now" : "\(confirmation.removeButtonTitle)?"
+            )
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(confirmation.allowed) { item in
-                        AllowedItemView(item: item)
+                        SheetItem { AllowedItemView(item: item) }
                     }
                     if !confirmation.blocked.isEmpty {
                         Text("Can't be removed, so they are left alone")
@@ -53,11 +55,11 @@ struct RemovalConfirmationSheet: View {
                     Spacer()
                     Text(DisplayText.bytes(confirmation.estimatedTotalBytes)
                         + (confirmation.hasUnknownSizes ? " (some sizes unknown)" : ""))
+                        .font(BonsaiFont.display(18))
                         .monospacedDigit()
-                        .fontWeight(.semibold)
                 }
                 Text(RemovalConfirmation.keptLine)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             buttons(confirmation)
         }
@@ -68,7 +70,7 @@ struct RemovalConfirmationSheet: View {
             if model.isRemoving {
                 ProgressView().controlSize(.small)
                 Text("Removing \(min(model.removalsDone + 1, confirmation.allowed.count)) of \(confirmation.allowed.count)…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             Button("Cancel", role: .cancel) { model.dismissRemoval() }
@@ -79,8 +81,7 @@ struct RemovalConfirmationSheet: View {
                 Button(confirmation.removeButtonTitle, role: .destructive) {
                     Task { await model.confirmRemoval(confirmation) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(model.isRemoving || model.app.isCleaningUp)
             }
         }
@@ -96,11 +97,11 @@ private struct AllowedItemView: View {
             ItemHeader(item: item)
             if let warning = item.claudeWarning {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.orange)
             }
             ForEach(item.notes, id: \.self) { note in
                 Label(WorktreeStatusText.sentence(for: note), systemImage: "info.circle")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             if !item.ignoredUserFiles.isEmpty {
                 Label {
@@ -109,7 +110,7 @@ private struct AllowedItemView: View {
                 } icon: {
                     Image(systemName: "doc.badge.ellipsis")
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(Palette.orange)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -127,7 +128,7 @@ private struct BlockedItemView: View {
                 Label(WorktreeStatusText.sentence(for: reason), systemImage: "nosign")
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.secondaryText)
         .opacity(0.75)
         .fixedSize(horizontal: false, vertical: true)
     }

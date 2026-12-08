@@ -6,6 +6,11 @@ import Observation
 /// (§4.1) are removed; for the first `reportOnlyDays` after it is turned on it only reports. Worktrees with
 /// local work only get a notification.
 ///
+/// The same daily run also cleans the always-safe categories whose auto clean is on (`AutoCleanCategory`: tool
+/// caches, orphaned DerivedData, dependency folders of idle projects). Each is its own opt-in, off at first, with its
+/// own report-only week from when it is turned on; each runs from a fresh look through its screen's path, every item
+/// checked again right before its delete. Never Docker, simulators or a worktree with local work.
+///
 /// The scheduled check, the launch and wake checks and Run now share one path (AutoModeModel+Run): a fresh
 /// scan with `WorktreeAssessor`'s verdicts, `AutoPlanner`, `AutoRunner` (each removal through `Remover` in
 /// auto mode with the `RemovalExpectation` its planned assessment gives, and the rules re-read from disk
@@ -28,6 +33,8 @@ public final class AutoModeModel {
     var onRunFinished: (@MainActor () async -> Void)?
     /// Test seam: runs after the plan is made, before the first removal, inside the cleanup guard.
     var afterPlanning: @MainActor () async -> Void = {}
+    /// The screens' cleanup paths, for the always-safe categories. `ScreenModels` sets it; without it only worktrees run.
+    var parts: CleanupParts?
 
     public init(app: AppModel, notifier: any Notifier = SilentNotifier(), appName: String = "Bonsai") {
         self.app = app
@@ -49,7 +56,49 @@ public final class AutoModeModel {
     public var isReportOnly: Bool { isEnabled && AutoSchedule.isReportOnly(now: now, settings: settings) }
     public var lastRun: AutoRunSummary? { settings.lastAutoRun }
     public var nextRun: Date? { AutoSchedule.nextRun(now: now, settings: settings) }
-    public var canRunNow: Bool { isEnabled && !isRunning && !app.isCleaningUp && !app.isQuitting }
+    /// Worktree auto mode or any category's auto clean is on.
+    public var isAnyEnabled: Bool { settings.anyAutoEnabled }
+    public var canRunNow: Bool { isAnyEnabled && !isRunning && !app.isCleaningUp && !app.isQuitting }
+
+    // MARK: - Always-safe categories
+
+    public func isEnabled(_ category: AutoCleanCategory) -> Bool { settings.isAutoCleanEnabled(category) }
+    /// On and inside its report-only week.
+    public func isReportOnly(_ category: AutoCleanCategory) -> Bool {
+        isEnabled(category) && settings.isReportOnly(category, now: now)
+    }
+    public func reportOnlyEndsAt(_ category: AutoCleanCategory) -> Date? { settings.reportOnlyEndsAt(category) }
+
+    /// Something is on and every part that is would only report (worktrees in their window, categories in their week):
+    /// Run now deletes nothing.
+    public var everythingOnIsReportOnly: Bool {
+        guard isAnyEnabled else { return false }
+        let worktrees = !isEnabled || isReportOnly
+        return worktrees && settings.autoCleanSince.enabled.allSatisfy(isReportOnly)
+    }
+
+    /// Turns auto clean on for one category and starts its report-only week now (off and on again starts it again),
+    /// then asks for notification permission: here, never at launch. Already on: nothing changes.
+    public func enable(_ category: AutoCleanCategory) async {
+        do {
+            if try SettingsEditor.current(app).isAutoCleanEnabled(category) {
+                app.reloadSettings()
+                return
+            }
+            let start = now
+            try SettingsEditor.update(app) { $0.autoCleanSince[category] = start }
+            error = nil
+        } catch {
+            self.error = "Auto clean of \(category.title) was not turned on: \(error)"
+            return
+        }
+        _ = await notifier.requestAuthorization()
+    }
+
+    /// Turns one category's auto clean off. A run going on stops before that category's next item.
+    public func disable(_ category: AutoCleanCategory) {
+        save("Auto clean of \(category.title) was not turned off") { $0.autoCleanSince[category] = nil }
+    }
 
     // MARK: - Settings
 

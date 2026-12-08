@@ -12,10 +12,11 @@ public enum AutoSchedule {
     /// After a wake the check waits this long: right after waking a Mac can be too busy for timed work.
     public static let wakeDelay: Duration = .seconds(5 * 60)
 
-    /// True when auto mode is on and has not run in the last 24 hours. A last run dated after `now` (the
-    /// clock was set back) counts as old; otherwise auto mode would wait until that date.
+    /// True when worktree auto mode or the auto clean of an always-safe category is on (they share one daily run)
+    /// and it has not run in the last 24 hours. A last run dated after `now` (the clock was set back) counts as old;
+    /// otherwise auto mode would wait until that date.
     public static func shouldRun(now: Date, settings: Settings) -> Bool {
-        guard settings.autoEnabled else { return false }
+        guard settings.anyAutoEnabled else { return false }
         guard let last = settings.lastAutoRun?.date, last <= now else { return true }
         return now.timeIntervalSince(last) >= interval
     }
@@ -31,9 +32,9 @@ public enum AutoSchedule {
         settings.reportOnlyEndsAt
     }
 
-    /// The earliest moment the next run may start: `now` when one is due, nil when auto mode is off.
+    /// The earliest moment the next run may start: `now` when one is due, nil when nothing automatic is on.
     public static func nextRun(now: Date, settings: Settings) -> Date? {
-        guard settings.autoEnabled else { return nil }
+        guard settings.anyAutoEnabled else { return nil }
         guard let last = settings.lastAutoRun?.date, last <= now else { return now }
         return max(now, last.addingTimeInterval(interval))
     }

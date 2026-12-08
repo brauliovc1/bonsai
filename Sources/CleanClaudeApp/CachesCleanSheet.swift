@@ -25,17 +25,19 @@ struct CachesCleanSheet: View {
 
     private func confirmPage(_ confirmation: CachesConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(confirmation.allowed.isEmpty ? "Nothing can be cleaned" : "\(confirmation.cleanButtonTitle)?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "archivebox", tone: confirmation.allowed.isEmpty ? .orange : .green,
+                title: confirmation.allowed.isEmpty ? "Nothing can be cleaned" : "\(confirmation.cleanButtonTitle)?"
+            )
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(confirmation.allowed) { item in
-                        CacheItemView(item: item)
+                        SheetItem { CacheItemView(item: item) }
                     }
                     if !confirmation.blocked.isEmpty {
                         Text("Left alone").font(.headline).padding(.top, 4)
                         ForEach(confirmation.blocked) { item in
-                            CacheItemView(item: item).foregroundStyle(.secondary).opacity(0.85)
+                            CacheItemView(item: item).foregroundStyle(Palette.secondaryText).opacity(0.85)
                         }
                     }
                 }
@@ -48,10 +50,10 @@ struct CachesCleanSheet: View {
                     Spacer()
                     Text(DisplayText.bytes(confirmation.estimatedTotalBytes)
                         + (confirmation.hasUnknownSizes ? " (some sizes unknown)" : ""))
+                        .font(BonsaiFont.display(18))
                         .monospacedDigit()
-                        .fontWeight(.semibold)
                 }
-                Text(CachesConfirmation.downloadsLine).foregroundStyle(.secondary)
+                Text(CachesConfirmation.downloadsLine).foregroundStyle(Palette.secondaryText)
             }
             buttons(confirmation)
         }
@@ -61,7 +63,7 @@ struct CachesCleanSheet: View {
         HStack {
             if model.isCleaning {
                 ProgressView().controlSize(.small)
-                Text("Cleaning…").foregroundStyle(.secondary)
+                Text("Cleaning…").foregroundStyle(Palette.secondaryText)
             }
             Spacer()
             Button("Cancel", role: .cancel) { model.dismissClean() }
@@ -72,8 +74,7 @@ struct CachesCleanSheet: View {
                 Button(confirmation.cleanButtonTitle, role: .destructive) {
                     Task { await model.confirmClean(confirmation) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .prominentButton(tint: Palette.emberFill)
                 .disabled(model.isCleaning || model.app.isCleaningUp)
             }
         }
@@ -81,14 +82,14 @@ struct CachesCleanSheet: View {
 
     private func resultPage(_ report: CachesCleanReport) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(report.summary).font(.title2.weight(.semibold))
+            ResultHeader(summary: report.summary, freedBytes: report.measuredFreedBytes, succeeded: report.cleanedCount > 0)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(report.outcomes) { outcome in
                         CacheOutcomeView(outcome: outcome)
                     }
                     ForEach(report.warnings, id: \.self) { warning in
-                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.orange)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,10 +97,11 @@ struct CachesCleanSheet: View {
             Divider()
             Text("Freed space is measured from the disk, so it can be lower than the estimate.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             HStack {
                 Spacer()
                 Button("Done") { model.dismissClean() }
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -115,23 +117,23 @@ private struct CacheItemView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.name).fontWeight(.semibold)
                 Spacer()
-                Text(item.sizeText).monospacedDigit()
+                Text(item.sizeText).font(BonsaiFont.listNumber).monospacedDigit()
             }
             if let reason = item.leftAloneReason {
                 Label(reason, systemImage: "nosign")
             }
             Text(item.folderText)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .truncationMode(.middle)
             if item.isAllowed {
-                Label(item.note, systemImage: "arrow.down.circle").foregroundStyle(.secondary)
+                Label(item.note, systemImage: "arrow.down.circle").foregroundStyle(Palette.secondaryText)
                 if !item.keeps.isEmpty {
                     Label("Keeps " + item.keeps.joined(separator: ", "), systemImage: "lock")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
         }
@@ -147,7 +149,7 @@ private struct CacheOutcomeView: View {
             Image(systemName: icon).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(outcome.item.name).fontWeight(.semibold)
-                Text(detail).font(.callout).foregroundStyle(color == .green ? .secondary : color)
+                Text(detail).font(.callout).foregroundStyle(color == Palette.jadeText ? Palette.secondaryText : color)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -156,8 +158,7 @@ private struct CacheOutcomeView: View {
     private var detail: String {
         switch outcome.status {
         case .cleaned(let removed, let freed, let failures):
-            "Cleaned \(removed) \(removed == 1 ? "item" : "items"). Freed \(DisplayText.bytes(freed)) "
-                + "(estimate \(DisplayText.bytes(outcome.item.bytes)))."
+            FreedText.line("Cleaned \(removed) \(removed == 1 ? "item" : "items")", freed: freed, estimate: outcome.item.bytes)
                 + (failures.isEmpty ? "" : " \(failures.count) couldn't be removed: " + failures.prefix(3).joined(separator: "; "))
         case .refused(let why): "Refused, left alone: \(why)"
         case .failed(let failures): "Failed: " + failures.prefix(3).joined(separator: "; ")
@@ -174,9 +175,9 @@ private struct CacheOutcomeView: View {
 
     private var color: Color {
         switch outcome.status {
-        case .cleaned(_, _, let failures): failures.isEmpty ? .green : .orange
-        case .refused: .orange
-        case .failed: .red
+        case .cleaned(_, _, let failures): failures.isEmpty ? Palette.jadeText : Palette.orange
+        case .refused: Palette.orange
+        case .failed: Palette.red
         }
     }
 }

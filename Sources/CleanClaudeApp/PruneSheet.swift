@@ -25,8 +25,10 @@ struct PruneSheet: View {
 
     private func confirmPage(_ plan: PrunePlan) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(plan.entryCount == 0 ? "Nothing to clear" : "Clear git's records of missing folders?")
-                .font(.title2.weight(.semibold))
+            SheetTitle(
+                systemImage: "folder.badge.minus", tone: plan.entryCount == 0 ? .grey : .green,
+                title: plan.entryCount == 0 ? "Nothing to clear" : "Clear git's records of missing folders?"
+            )
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(plan.repos) { repo in
@@ -38,12 +40,12 @@ struct PruneSheet: View {
             Divider()
             Text("git forgets these worktrees (git worktree prune); their folders are already gone. "
                 + "Branches are kept. Only the records listed here are cleared.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 if model.isPruning {
                     ProgressView().controlSize(.small)
-                    Text("Clearing…").foregroundStyle(.secondary)
+                    Text("Clearing…").foregroundStyle(Palette.secondaryText)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { model.dismissPrune() }
@@ -51,8 +53,7 @@ struct PruneSheet: View {
                     .disabled(model.isPruning)
                 if plan.entryCount > 0 {
                     Button(plan.buttonTitle, role: .destructive) { Task { await model.prune(plan) } }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
+                        .prominentButton(tint: Palette.emberFill)
                         .disabled(model.isPruning || model.app.isCleaningUp)
                 }
             }
@@ -61,7 +62,7 @@ struct PruneSheet: View {
 
     private func results(_ outcomes: [PruneOutcome]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Missing folders").font(.title2.weight(.semibold))
+            SheetTitle(systemImage: "folder.badge.minus", title: "Missing folders")
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(outcomes) { outcome in
@@ -75,6 +76,7 @@ struct PruneSheet: View {
             HStack {
                 Spacer()
                 Button("Done") { model.dismissPrune() }
+                    .prominentButton()
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -93,10 +95,10 @@ private struct RepoPlanView: View {
                     .textSelection(.enabled)
             }
             ForEach(repo.refusals, id: \.self) { refusal in
-                Label("Left alone: \(refusal)", systemImage: "nosign").foregroundStyle(.secondary)
+                Label("Left alone: \(refusal)", systemImage: "nosign").foregroundStyle(Palette.secondaryText)
             }
             if let error = repo.error {
-                Label("Left alone: \(error)", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Label("Left alone: \(error)", systemImage: "exclamationmark.triangle").foregroundStyle(Palette.red)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

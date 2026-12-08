@@ -54,7 +54,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     /// An SF Symbol name.
     public var systemImage: String {
         switch self {
-        case .overview: "gauge.with.dots.needle.33percent"
+        case .overview: "leaf"
         case .worktrees: "arrow.triangle.branch"
         case .projects: "folder"
         case .caches: "archivebox"

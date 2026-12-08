@@ -122,7 +122,7 @@ struct AutoModeScheduleTests {
         defer { world.remove() }
         let overview = world.models.overview
         #expect(overview.autoClean.title == "Auto clean is off")
-        #expect(overview.autoClean.detail == "Removes finished worktrees once a day.")
+        #expect(overview.autoClean.detail == "Removes finished worktrees once a day, and can clean caches and build folders too.")
         #expect(overview.autoClean.buttonTitle == "Turn on…")
 
         await world.autoMode.enable()

@@ -22,12 +22,17 @@ brew install --cask brauliovc1/tap/bonsai
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="Bonsai's Overview: 21.9 GB free of 460 GB, and Bonsai can free about 26 GB in tool caches, worktrees, project folders and Xcode DerivedData">
+  <img src="docs/images/overview-light.png" alt="Bonsai's Overview: 23.5 GB ready to prune, drawn as a bonsai whose branches are the worktrees, tool caches, project folders and Xcode DerivedData that can go, with one Review and clean button">
 </picture>
 
 ## One look. Everything you can free.
 
-Bonsai finds what's taking your space, tells you what's safe to delete, and cleans it with one click.
+Bonsai finds what's taking your space, tells you what's safe to delete, and cleans it all in one review: everything ready is listed and ticked, you untick what you want to keep, and one confirm cleans the rest. Each item is checked again right before it goes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png">
+  <img src="docs/images/review-light.png" alt="The review: worktrees, tool caches, project folders and Xcode DerivedData in one list, all ticked, each with its size and why it's safe to delete, Xcode DerivedData opened to show its two folders, and one Prune 23.5 GB button">
+</picture>
 
 <table>
   <tr>
@@ -40,7 +45,7 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
   </tr>
   <tr>
     <td><b>Xcode DerivedData</b><br>Build data of projects that no longer exist.</td>
-    <td><b>In your menu bar</b><br>Free space at a glance, and how much is ready to clean.</td>
+    <td><b>In your menu bar</b><br>Free space at a glance, how much is ready to clean, and Prune right from there.</td>
   </tr>
 </table>
 
@@ -55,13 +60,13 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
     <td width="38%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/tool-caches-dark.png">
-        <img src="docs/images/tool-caches-light.png" alt="Tool caches: npm, Yarn, pip, CocoaPods, Homebrew, Gradle and SwiftPM caches with their sizes">
+        <img src="docs/images/tool-caches-light.png" alt="Tool caches: npm, Yarn, pip, CocoaPods, Homebrew, Gradle and SwiftPM caches and old Cursor agent versions with their sizes; npm's cache waits while npm is running">
       </picture>
     </td>
     <td width="24%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-dark.png">
-        <img src="docs/images/menu-light.png" alt="The menu-bar window: free space and what's ready to clean">
+        <img src="docs/images/menu-light.png" alt="The menu-bar window: what's ready to prune, a Prune button that opens the review, and free space">
       </picture>
     </td>
   </tr>
@@ -91,7 +96,9 @@ Every worktree, grouped by repo, with its size, when you last worked in it, and 
 
 ## Clean up while you sleep
 
-Turn on auto clean and Bonsai removes finished worktrees once a day. The first week it only reports what it would do.
+Turn on auto clean and Bonsai removes finished worktrees once a day. It can also clean tool caches, Xcode DerivedData of deleted projects and the dependency folders of idle projects: each is its own switch, off until you turn it on. Whatever you turn on, the first week it only reports what it would do, and nothing runs while Bonsai is closed.
+
+Low on space? The notification can clean the always-safe things for you in the background (caches, DerivedData, idle projects' dependencies; never worktrees, Docker or simulators) or open the review.
 
 ## From the terminal
 
@@ -151,6 +158,8 @@ make install
 - Time Machine's local snapshots can keep deleted data for a while.
 - Docker cleanup works with Docker Desktop (not OrbStack or colima).
 - Remove anyway looks at the worktree again a moment before git deletes it; a file written in that last moment isn't in the list.
+- In the review, ⌘Return confirms and Esc cancels; Return alone never deletes anything, anywhere in Bonsai.
+- The notification's buttons need notifications allowed for Bonsai (it asks when you first turn on auto clean).
 - Bonsai keeps its settings and log in `~/Library/Application Support/Bonsai`.
 - Bonsai was called clean-claude until November 2026: `make install` keeps a `clean-claude` command that runs `bonsai`, and Bonsai moves its old settings folder for you.
 </details>

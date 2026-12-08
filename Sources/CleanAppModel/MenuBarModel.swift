@@ -2,9 +2,11 @@ import CleanCore
 import Foundation
 import Observation
 
-/// The menu-bar label: the bonsai glyph and a bar showing how full the disk is (orange below the low-space
-/// warning, red under half of it), the exact numbers in the tooltip and the accessibility label, and at most
-/// one low-space notification a day (the date is kept in `settings.json`).
+/// The menu-bar label: the bonsai glyph and a bar filled with what Bonsai can free, on the Overview bar's scale (the
+/// free space a cleanup would leave): empty when there is nothing to prune, orange below the low-space warning and red
+/// under half of it. Used space Bonsai can't free (macOS, apps, your own files) isn't drawn. The exact numbers are in
+/// the tooltip and the accessibility label; at most one low-space notification a day (the date is kept in
+/// `settings.json`).
 @MainActor
 @Observable
 public final class MenuBarModel {
@@ -29,6 +31,8 @@ public final class MenuBarModel {
     private var refreshTask: Task<Void, Never>?
     /// The last low-space notification this app posted, in case its date could not be saved.
     private var lastNotice: Date?
+    /// A check is measuring what its buttons offer: the next refresh doesn't start a second one.
+    @ObservationIgnored private var isCheckingLowSpace = false
 
     public init(app: AppModel, notifier: any Notifier = SilentNotifier(), appName: String = "Bonsai") {
         self.app = app
@@ -36,11 +40,23 @@ public final class MenuBarModel {
         self.appName = appName
     }
 
+    /// What Bonsai can free: the Overview's total, nil until something has been measured. `ScreenModels` sets it.
+    @ObservationIgnored public var reclaimableBytes: @MainActor () -> Int64? = { nil }
+    /// For the low-space notification's buttons: what the always-safe set holds and the whole total, measured first if
+    /// needed. `ScreenModels` sets it; nil: no buttons.
+    @ObservationIgnored var lowSpaceSizes: (@MainActor () async -> (safe: Int64, total: Int64))?
+
     public var freeSpaceText: String { FreeSpaceText.label(app.disk.freeBytes) }
     public var isLow: Bool { FreeSpaceText.isLow(app.disk.freeBytes, warningGB: app.settings.lowSpaceWarningGB) }
 
-    /// The bar's fill: the part of the disk in use, 0...1; 0 when unknown.
-    public var fillFraction: Double { min(max(app.disk.usedFraction ?? 0, 0), 1) }
+    /// The bar's fill: what Bonsai can free as a share of the free space it would leave (`SpaceBreakdown`), 0...1;
+    /// 0 when that or the disk is unknown.
+    public var fillFraction: Double {
+        guard let canFree = reclaimableBytes(),
+              let space = SpaceBreakdown(free: app.disk.freeBytes, total: app.disk.totalBytes, canFree: canFree)
+        else { return 0 }
+        return space.canFreeFraction
+    }
 
     /// Low and very low need only the free space; normal needs the disk's size too (to fill the bar).
     public var level: Level {
@@ -57,10 +73,12 @@ public final class MenuBarModel {
         return disk.usedFraction == nil ? .unknown : .normal
     }
 
-    /// "Bonsai: 23 GB free of 460 GB"; read by VoiceOver for the menu-bar item.
+    /// "Bonsai: 23 GB free of 460 GB, 26 GB ready to free"; read by VoiceOver for the menu-bar item.
     public var accessibilityText: String {
         guard app.disk.freeBytes != nil else { return "\(appName): free space unknown" }
-        return "\(appName): \(freeSpaceText) free of \(FreeSpaceText.label(app.disk.totalBytes))"
+        let free = "\(appName): \(freeSpaceText) free of \(FreeSpaceText.label(app.disk.totalBytes))"
+        guard let canFree = reclaimableBytes(), canFree > 0 else { return free }
+        return "\(free), \(FreeSpaceText.label(canFree)) ready to free"
     }
 
     /// The tooltip: the accessibility text, and the warning when space is low.
@@ -97,15 +115,19 @@ public final class MenuBarModel {
     /// saved only when a notification was really shown (notifications not allowed = nothing written, also no
     /// settings.json on a fresh install). Unreadable settings = no notification.
     public func checkLowSpace() async {
-        guard isLow, let free = app.disk.freeBytes else { return }
+        guard isLow, let free = app.disk.freeBytes, !isCheckingLowSpace else { return }
+        isCheckingLowSpace = true
+        defer { isCheckingLowSpace = false }
         let now = app.environment.now()
         guard let settings = try? SettingsEditor.current(app) else { return }
         for last in [settings.lowSpaceNotifiedAt, lastNotice].compactMap({ $0 })
         where last <= now && now.timeIntervalSince(last) < Self.noticeInterval {
             return
         }
+        let sizes = await lowSpaceSizes?()
         let posted = await notifier.post(.lowSpace(
-            freeBytes: free, warningGB: settings.lowSpaceWarningGB, volumeName: app.disk.volumeName, appName: appName
+            freeBytes: free, warningGB: settings.lowSpaceWarningGB, volumeName: app.disk.volumeName,
+            safeBytes: sizes?.safe, canFreeBytes: sizes?.total, appName: appName
         ))
         guard posted else { return }
         lastNotice = now

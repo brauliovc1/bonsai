@@ -28,10 +28,22 @@ public struct DerivedDataCleaner: Sendable {
         self.init(log: RemovalLog(environment: environment), homeDirectory: environment.homeDirectory, now: environment.now)
     }
 
-    public func delete(_ orphans: [OrphanedDerivedData]) async -> DerivedDataDeletion {
+    /// `shouldContinue` is asked before each folder (the app stops when it quits or the person stops the cleanup); a
+    /// no refuses the rest, untouched.
+    public func delete(
+        _ orphans: [OrphanedDerivedData],
+        shouldContinue: @Sendable () async -> Bool = { true }
+    ) async -> DerivedDataDeletion {
         var result = DerivedDataDeletion(deleted: [], refused: [], failed: [], entries: [], warnings: [], logged: true)
         var freed: [Int64?] = []
-        for orphan in orphans.uniqued() {
+        let queue = orphans.uniqued()
+        for (position, orphan) in queue.enumerated() {
+            guard await shouldContinue() else {
+                result.refused += queue[position...].map {
+                    DerivedDataDeletion.Refusal(orphan: $0, reason: "the cleanup was stopped before its turn")
+                }
+                break
+            }
             await beforeDelete(orphan)
             let probe = freeSpace ?? .volume(containing: URL(fileURLWithPath: orphan.root, isDirectory: true))
             let before = probe.availableBytes()
