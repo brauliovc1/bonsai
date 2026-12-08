@@ -22,15 +22,29 @@ struct MenuBarLabel: View {
     }
 }
 
-/// Opens the main window from outside a view (a notification click).
+/// Opens the main window from outside a view: opening the app (AppDelegate) and a notification click.
 @MainActor
 final class WindowOpener {
     static let shared = WindowOpener()
 
-    var openWindow: OpenWindowAction?
+    /// Set by the menu-bar label when it appears at launch. A request made before then, like the window that opens at
+    /// launch, waits for it.
+    var openWindow: OpenWindowAction? {
+        didSet {
+            guard openWindow != nil, isWaiting else { return }
+            isWaiting = false
+            openMainWindow()
+        }
+    }
+
+    private var isWaiting = false
 
     func openMainWindow() {
-        openWindow?(id: AppInfo.mainWindowID)
+        guard let openWindow else {
+            isWaiting = true
+            return
+        }
+        openWindow(id: AppInfo.mainWindowID)
         NSApp.activate()
     }
 }
