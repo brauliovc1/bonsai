@@ -22,7 +22,7 @@ struct WorktreeListRow: View {
                     .truncationMode(.middle)
                 (showsRepo ? Text("\(Text(row.repoName).fontWeight(.semibold)) · \(row.locationText)") : Text(row.locationText))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .rowSecondaryText()
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -30,7 +30,7 @@ struct WorktreeListRow: View {
             .help(row.path)
             if showsActivity {
                 Text(row.activityText)
-                    .foregroundStyle(.secondary)
+                    .rowSecondaryText()
                     .lineLimit(1)
                     .frame(width: WorktreeColumns.activity, alignment: .trailing)
             }
@@ -48,7 +48,7 @@ struct WorktreeListRow: View {
                 if let notes = row.notesText {
                     Text(notes)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .rowSecondaryText()
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -67,16 +67,18 @@ struct WorktreeListRow: View {
     }
 }
 
-/// A size as a thin bar of the largest one: green when the worktree can go, grey when it stays.
+/// A size as a thin bar of the largest one: green when the worktree can go, grey when it stays. On a selected row it
+/// takes the selection's text colour, so it stays visible on the accent.
 struct SizeShareBar: View {
     let share: Double
     let tone: StatusTone
+    @Environment(\.isRowSelected) private var isRowSelected
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .trailing) {
-                Capsule().fill(Palette.track)
-                Capsule().fill(tone == .green ? Palette.leaf : Palette.slate)
+                Capsule().fill(isRowSelected ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Palette.track))
+                Capsule().fill(isRowSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(tone == .green ? Palette.leaf : Palette.slate))
                     .frame(width: max(proxy.size.width * min(max(share, 0), 1), 3))
             }
         }
@@ -93,17 +95,24 @@ enum WorktreeColumns {
     static let activityMinimumListWidth: CGFloat = 700
 }
 
-/// The worktree's kind as an icon: Claude's sparkle, Cursor's pointer, a plain branch; its name on hover.
+/// The worktree's kind as an icon: Claude's sparkle, Cursor's pointer, a plain branch; its name on hover. On a selected
+/// row it takes the selection's text colour.
 struct KindIcon: View {
     let kind: WorktreeKind
+    @Environment(\.isRowSelected) private var isRowSelected
 
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(kind == .claude ? Palette.orange : Palette.secondaryText)
+            .foregroundStyle(color)
             .frame(width: 20)
             .help(name)
             .accessibilityLabel(name)
+    }
+
+    private var color: AnyShapeStyle {
+        if isRowSelected { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(kind == .claude ? Palette.orange : Palette.secondaryText)
     }
 
     private var symbol: String {

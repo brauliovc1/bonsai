@@ -14,11 +14,14 @@ struct SizeText: View {
                     ProgressView().controlSize(.mini)
                     Text("Measuring…")
                 }
-                .foregroundStyle(.secondary)
+                .rowSecondaryText()
+            } else if bytes == nil {
+                Text(DisplayText.bytes(bytes))
+                    .rowSecondaryText()
             } else {
                 Text(DisplayText.bytes(bytes))
                     .monospacedDigit()
-                    .foregroundStyle(bytes == nil ? .secondary : .primary)
+                    .foregroundStyle(.primary)
             }
         }
         .lineLimit(1)

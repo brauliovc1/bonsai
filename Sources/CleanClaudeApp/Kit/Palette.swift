@@ -21,7 +21,7 @@ enum Palette {
 
     /// The soft fill behind a chip or an icon of that tone.
     static func tint(_ tone: StatusTone) -> Color {
-        Color(nsColor: nsColor(tone, alpha: 0.12, darkAlpha: 0.2))
+        Color(nsColor: nsColor(tone, alpha: StatusTone.tintAlpha.light, darkAlpha: StatusTone.tintAlpha.dark))
     }
 
     // MARK: - Brand
@@ -49,8 +49,9 @@ enum Palette {
         isDark(appearance) ? NSColor(white: 1, alpha: 0.055) : NSColor(white: 1, alpha: 0.78)
     })
 
-    /// A card under Reduce Transparency: the same colour, opaque.
-    static let cardOpaque = dynamic(light: 0xFBFDFB, dark: 0x1C2620)
+    /// A card under Reduce Transparency: the same colour, opaque. On a selected row a chip or a badge keeps a pill of
+    /// it under its tint.
+    static let cardOpaque = dynamic(SurfaceColors.cardOpaque)
 
     /// A card's or a panel's quiet background, a little lighter than the window in dark mode.
     static let surface = Color(nsColor: NSColor(name: nil) { appearance in
@@ -63,8 +64,8 @@ enum Palette {
     })
 
     /// Secondary text that stays above 4.5:1 on the mist and on cards in both appearances (the system's secondary
-    /// label is 3.8:1 on a light card).
-    static let secondaryText = dynamic(light: 0x4A5850, dark: 0xA3B2A9)
+    /// label is 3.8:1 on a light card). On a selected row, quiet words use `rowSecondaryText()` instead.
+    static let secondaryText = dynamic(SurfaceColors.secondaryText)
 
     // MARK: - Bars
 
@@ -120,20 +121,13 @@ enum Palette {
         })
     }
 
-    /// Light and dark values: darker in light mode and brighter in dark mode than the system colors, so words in
-    /// them read on the window's background. Light values clear 4.5:1 on their own 12% tint (a chip) and on a card.
-    private static func values(_ tone: StatusTone) -> (light: UInt32, dark: UInt32) {
-        switch tone {
-        case .green: (0x17663F, 0x74D9A6)
-        case .orange: (0xA4441A, 0xFF9C6E)
-        case .blue: (0x0B5CAD, 0x7AB2FF)
-        case .red: (0xB3261E, 0xFF7A70)
-        case .grey: (0x55625B, 0xA9B5AE)
-        }
+    static func dynamic(_ pair: AppearancePair) -> Color {
+        dynamic(light: pair.light, dark: pair.dark)
     }
 
+    /// A tone's words (`StatusTone.words`, kept with the model so the contrast tests can read them) at an alpha.
     private static func nsColor(_ tone: StatusTone, alpha: Double, darkAlpha: Double) -> NSColor {
-        let pair = values(tone)
+        let pair = tone.words
         return NSColor(name: nil) { appearance in
             let dark = isDark(appearance)
             let hex = dark ? pair.dark : pair.light

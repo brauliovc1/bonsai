@@ -8,6 +8,8 @@ import SwiftUI
 struct RepoGroupHeader: View {
     let model: WorktreesModel
     let group: WorktreeGroup
+    /// Selected, the header's words take the selection's text colour (see `rowSelected(_:)`).
+    @Environment(\.isRowSelected) private var isRowSelected
 
     var body: some View {
         let expanded = model.isExpanded(group.repoPath)
@@ -21,11 +23,11 @@ struct RepoGroupHeader: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .rowSecondaryText()
             .help(expanded ? "Hide this repo's worktrees" : "Show this repo's worktrees")
             .accessibilityLabel(expanded ? "Collapse \(group.name)" : "Expand \(group.name)")
             Image(systemName: "folder.fill")
-                .foregroundStyle(Palette.secondaryText)
+                .rowSecondaryText()
             Text(group.name)
                 .font(BonsaiFont.section)
                 .lineLimit(1)
@@ -34,13 +36,12 @@ struct RepoGroupHeader: View {
                 .lineLimit(1)
                 .layoutPriority(1)
             Text(folderFacts)
-                .foregroundStyle(Palette.secondaryText)
+                .rowSecondaryText()
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 8)
             if let bytes = group.dependencyBytes {
-                Button("Clean dependencies…") { Task { await model.cleanDependencies(of: group) } }
-                    .buttonStyle(.link)
+                cleanDependenciesLink
                     .help("Delete the repo folder's dependency and build folders (\(DisplayText.bytes(bytes))); you confirm first.")
                     .disabled(model.app.isCleaningUp)
             }
@@ -63,11 +64,29 @@ struct RepoGroupHeader: View {
     private func canGoText(_ removable: [WorktreeRow]) -> Text {
         let shown = group.rows.count
         guard !removable.isEmpty else {
-            return Text(DisplayText.worktrees(shown)).foregroundStyle(.secondary)
+            return Text(DisplayText.worktrees(shown))
+                .foregroundStyle(isRowSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Palette.secondaryText))
         }
         let bytes = removable.compactMap(\.sizeBytes).reduce(0, +)
         let count = removable.count == shown ? "\(removable.count) can go" : "\(removable.count) of \(shown) can go"
-        return Text("\(count) · \(DisplayText.bytes(bytes))").fontWeight(.medium).foregroundStyle(Palette.jadeText)
+        return Text("\(count) · \(DisplayText.bytes(bytes))").fontWeight(.medium)
+            .foregroundStyle(isRowSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Palette.jadeText))
+    }
+
+    /// A quiet link; on a selected header, underlined words in the selection's text colour (the link colour doesn't
+    /// read on the accent).
+    @ViewBuilder
+    private var cleanDependenciesLink: some View {
+        if isRowSelected {
+            Button { Task { await model.cleanDependencies(of: group) } } label: {
+                Text("Clean dependencies…").underline().lineLimit(1).fixedSize()
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+        } else {
+            Button("Clean dependencies…") { Task { await model.cleanDependencies(of: group) } }
+                .buttonStyle(.link)
+        }
     }
 
     /// "repo folder 896 MB · last commit 8 weeks ago".
