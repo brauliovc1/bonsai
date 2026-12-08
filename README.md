@@ -106,7 +106,7 @@ Low on space? The notification can clean the always-safe things for you in the b
 1. **Download.** Click [**Download for Mac**](https://github.com/brauliovc1/bonsai/releases/latest). Under **Assets**, click the file that ends in `.dmg` (not the zip or the source code).
 2. **Drag it to Applications.** Open the downloaded file; it's in your Downloads folder. In the window that appears, drag **Bonsai** onto the **Applications** folder.
 3. **Open it.** Open your Applications folder (in Finder, **Go › Applications**) and double-click **Bonsai**, or press ⌘ Space, type `Bonsai` and press Return. The first time, macOS asks whether you're sure you want to open an app downloaded from the internet: click **Open**.
-4. **Find it in the menu bar.** Bonsai lives in the menu bar at the top right of your screen, not in the Dock: look for a small tree with a bar beside it. Click it to see your free space and what Bonsai can free, then click **Open Bonsai** for the full window.
+4. **That's Bonsai.** Its window opens. When you close it, Bonsai keeps running in the menu bar at the top right of your screen, as a small tree with a bar beside it: click it to see your free space and what Bonsai can free. To get the window back, open Bonsai again, or click the tree and choose **Open Bonsai**.
 
 That's it. You can eject the Bonsai disk in Finder's sidebar and delete the downloaded file.
 
@@ -125,7 +125,7 @@ brew install --cask brauliovc1/tap/bonsai
 
 **Uninstalling.** If you turned on **Launch at login**, turn it off first in **Settings… › Auto mode**. Quit Bonsai and drag it from Applications to the Trash. Its settings and log stay in `~/Library/Application Support/Bonsai`; to remove them too, open that folder with Finder's **Go › Go to Folder…** and move it to the Trash. With Homebrew, `brew uninstall --cask --zap bonsai` removes the app and its settings.
 
-**I can't see the icon.** When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. Quit another menu-bar app to make room, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
+**I can't see the icon.** You don't need it: open Bonsai again from Applications and its window opens. When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. To make room, quit another menu-bar app, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
 
 **macOS says it can't verify that Bonsai is free of malware.** That doesn't happen with the download from this page, which Apple has notarized. Delete the copy you have and download it again from [Releases](https://github.com/brauliovc1/bonsai/releases/latest).
 </details>

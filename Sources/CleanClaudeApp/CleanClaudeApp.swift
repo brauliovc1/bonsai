@@ -4,7 +4,8 @@ import CleanCore
 import SwiftUI
 
 /// The menu-bar app: a menu-bar window with the disk summary, the main window (it opens on the Overview),
-/// and the Settings window. No Dock icon (LSUIElement) except while the main window is open.
+/// and the Settings window. No Dock icon (LSUIElement) except while the main window is open. The main window opens
+/// when someone opens the app, and again when they open it while it runs (AppDelegate).
 ///
 /// At launch: the first scan, the free-space label (every five minutes), and auto mode's scheduler (a check
 /// now, hourly and a few minutes after a wake; each runs only when auto mode is on and a day has passed).
