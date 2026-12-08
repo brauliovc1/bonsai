@@ -64,19 +64,29 @@ struct WorktreesView: View {
 
     private var list: some View {
         let maxBytes = model.rows.compactMap(\.sizeBytes).max()
+        let selection = model.selection
         return List(selection: $model.selection) {
             if model.groupsByRepo {
                 ForEach(model.groups) { group in
                     let expanded = model.isExpanded(group.repoPath)
+                    let headerID = group.main?.id ?? WorktreeRow.ID(repoPath: group.repoPath, path: group.repoPath)
+                    let headerSelected = selection.contains(headerID)
                     RepoGroupHeader(model: model, group: group)
-                        .tag(group.main?.id ?? WorktreeRow.ID(repoPath: group.repoPath, path: group.repoPath))
-                        .listRowBackground(CardRowBackground(top: true, bottom: !expanded || group.rows.isEmpty))
+                        .rowSelected(headerSelected)
+                        .tag(headerID)
+                        .listRowBackground(CardRowBackground(
+                            top: true, bottom: !expanded || group.rows.isEmpty, selected: headerSelected
+                        ))
                         .listRowSeparator(.hidden)
                     if expanded {
                         ForEach(group.rows) { row in
+                            let selected = selection.contains(row.id)
                             WorktreeListRow(row: row, showsActivity: showsActivity, maxBytes: maxBytes)
+                                .rowSelected(selected)
                                 .tag(row.id)
-                                .listRowBackground(CardRowBackground(top: false, bottom: row.id == group.rows.last?.id))
+                                .listRowBackground(CardRowBackground(
+                                    top: false, bottom: row.id == group.rows.last?.id, selected: selected
+                                ))
                                 .listRowSeparator(.hidden)
                         }
                     }
@@ -91,10 +101,13 @@ struct WorktreesView: View {
             } else {
                 // One list across repos, each row with its repo's name.
                 ForEach(model.flatRows) { row in
+                    let selected = selection.contains(row.id)
                     WorktreeListRow(row: row, showsActivity: showsActivity, showsRepo: true, maxBytes: maxBytes)
+                        .rowSelected(selected)
                         .tag(row.id)
                         .listRowBackground(CardRowBackground(
-                            top: row.id == model.flatRows.first?.id, bottom: row.id == model.flatRows.last?.id
+                            top: row.id == model.flatRows.first?.id, bottom: row.id == model.flatRows.last?.id,
+                            selected: selected
                         ))
                         .listRowSeparator(.hidden)
                 }
@@ -195,20 +208,34 @@ struct WorktreesView: View {
 }
 
 /// A list row's share of a card: the card's colour, rounded at the top of its first row and the bottom of its last,
-/// inset from the list's edges.
+/// inset from the list's edges. A selected row's share is the selection's colour, opaque and in the card's shape.
+///
+/// The list draws its own selection under this background, and the row's words turn white while the list has keyboard
+/// focus. The translucent card over that selection read as a pale jade under white words (1.4:1), so a selected row
+/// fills its share with the selection colour itself: the accent selection while the list has focus (the system marks
+/// that row's background with increased prominence), the grey one while it doesn't. These are the system's own colours,
+/// so where its selection shows past the card's rounded corners, it matches.
 struct CardRowBackground: View {
     let top: Bool
     let bottom: Bool
+    var selected = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         UnevenRoundedRectangle(
             topLeadingRadius: top ? 16 : 0, bottomLeadingRadius: bottom ? 16 : 0,
             bottomTrailingRadius: bottom ? 16 : 0, topTrailingRadius: top ? 16 : 0
         )
-        .fill(reduceTransparency ? Palette.cardOpaque : Palette.card)
+        .fill(fill)
         .padding(.horizontal, 10)
         .padding(.top, top ? 2 : 0)
         .padding(.bottom, bottom ? 2 : 0)
+    }
+
+    private var fill: Color {
+        if prominence == .increased { return Color(nsColor: .selectedContentBackgroundColor) }
+        if selected { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
+        return reduceTransparency ? Palette.cardOpaque : Palette.card
     }
 }

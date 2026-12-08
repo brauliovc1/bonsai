@@ -4,8 +4,11 @@ import SwiftUI
 /// A status with an optional SF Symbol: "Ready to remove", "3 unsaved changes", "Open in node" (PLAN §8.4). Sentence
 /// case, never all caps. Exceptions get the soft capsule of their colour; "ready" (jade) is the common case, so it is
 /// only words with a leaf (filled when auto clean will take it), and the rows that need you are the ones that stand out.
+/// On a selected row the words without a capsule take the selection's text colour, and a capsule sits on an opaque
+/// pill, so both read on the selection as they do on a card.
 struct StatusChip: View {
     let words: StatusWords
+    @Environment(\.isRowSelected) private var isRowSelected
 
     var body: some View {
         let quiet = words.tone == .green
@@ -17,10 +20,17 @@ struct StatusChip: View {
         }
         .font(.callout.weight(.medium))
         .lineLimit(1)
-        .foregroundStyle(Palette.color(words.tone))
+        .foregroundStyle(quiet && isRowSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Palette.color(words.tone)))
         .padding(.horizontal, quiet ? 0 : 9)
         .padding(.vertical, 3)
-        .background(quiet ? Color.clear : Palette.tint(words.tone), in: Capsule())
+        .background {
+            if !quiet {
+                ZStack {
+                    if isRowSelected { Capsule().fill(Palette.cardOpaque) }
+                    Capsule().fill(Palette.tint(words.tone))
+                }
+            }
+        }
         .fixedSize()
         .accessibilityElement(children: .combine)
     }

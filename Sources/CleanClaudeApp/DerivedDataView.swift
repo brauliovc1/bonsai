@@ -77,6 +77,7 @@ struct DerivedDataView: View {
             .width(min: 120, ideal: 210)
             TableColumn("State") { row in
                 DerivedDataStateCell(row: row)
+                    .rowSelected(model.selection.contains(row.id))
             }
             .width(min: 200, ideal: 360)
             TableColumn("Size", value: \.sizeSortKey) { row in
@@ -158,7 +159,7 @@ private struct DerivedDataStateCell: View {
         HStack(spacing: 6) {
             Badge(text: row.stateText, tone: tone)
             Text(row.shortReason)
-                .foregroundStyle(.secondary)
+                .rowSecondaryText()
                 .lineLimit(1)
                 .truncationMode(.tail)
         }

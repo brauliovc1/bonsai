@@ -55,8 +55,9 @@ struct RecentlyRemovedView: View {
                     // Removed anyway: what was lost, in one line under the action.
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.actionText)
-                        Text(loss).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                        Text(loss).font(.caption).rowSecondaryText().lineLimit(1).truncationMode(.tail)
                     }
+                    .rowSelected(model.selection.contains(row.id))
                     .help(row.notesHelp)
                 } else {
                     Text(row.actionText)

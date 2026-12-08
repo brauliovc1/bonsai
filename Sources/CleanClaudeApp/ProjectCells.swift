@@ -21,11 +21,11 @@ struct ProjectNameCell: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .rowSecondaryText()
                 .help(isExpanded ? "Hide this repo's projects" : "Show this repo's projects")
                 .accessibilityLabel(isExpanded ? "Collapse \(group.name)" : "Expand \(group.name)")
                 Text(group.name).font(BonsaiFont.display(15)).layoutPriority(1)
-                Text(group.countText).foregroundStyle(.secondary)
+                Text(group.countText).rowSecondaryText()
             }
             .lineLimit(1)
             .help(group.folderText)
@@ -33,7 +33,7 @@ struct ProjectNameCell: View {
             HStack(spacing: 6) {
                 Text(row.name).layoutPriority(1)
                 if let repo = row.repoText {
-                    Text(repo).foregroundStyle(.secondary)
+                    Text(repo).rowSecondaryText()
                 }
                 if row.kind != .main {
                     Badge(kind: row.kind)
@@ -78,12 +78,12 @@ struct ProjectStatusCell: View {
             Badge(text: row.statusText, tone: tone)
             if let note = row.recentNote {
                 Text(note)
-                    .foregroundStyle(.secondary)
+                    .rowSecondaryText()
                     .lineLimit(1)
                     .truncationMode(.tail)
             } else if !row.project.skipped.isEmpty {
                 Text("\(DisplayText.folders(row.project.skipped.count)) left alone")
-                    .foregroundStyle(.secondary)
+                    .rowSecondaryText()
                     .lineLimit(1)
             }
         }

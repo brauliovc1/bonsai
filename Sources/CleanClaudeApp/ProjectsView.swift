@@ -85,6 +85,7 @@ struct ProjectsView: View {
         Table(of: ProjectTableItem.self, selection: tableSelection, sortOrder: $model.sortOrder) {
             TableColumn("Project", value: \ProjectTableItem.nameSortKey) { item in
                 ProjectNameCell(item: item, isExpanded: isExpanded(item)) { toggle(item) }
+                    .rowSelected(isSelected(item))
             }
             .width(min: 140, ideal: 220)
             TableColumn("Idle", value: \ProjectTableItem.idleSortKey) { item in
@@ -104,7 +105,7 @@ struct ProjectsView: View {
             }
             .width(min: 60, ideal: 78)
             TableColumn("Status", value: \ProjectTableItem.statusSortKey) { item in
-                if let row = item.row { ProjectStatusCell(row: row) }
+                if let row = item.row { ProjectStatusCell(row: row).rowSelected(isSelected(item)) }
             }
             .width(min: 120, ideal: 300)
         } rows: {
@@ -159,6 +160,12 @@ struct ProjectsView: View {
     private func isExpanded(_ item: ProjectTableItem) -> Bool {
         if case .group(let group) = item { return model.isExpanded(group.repoPath) }
         return true
+    }
+
+    /// A project row the table shows selected; its cells' words and badges then read on the selection.
+    private func isSelected(_ item: ProjectTableItem) -> Bool {
+        if case .project(let row) = item { return model.selection.contains(row.id) }
+        return false
     }
 
     private func toggle(_ item: ProjectTableItem) {
