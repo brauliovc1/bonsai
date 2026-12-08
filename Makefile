@@ -8,11 +8,24 @@ INSTALL_DIR = /Applications
 BIN_DIR = $(HOME)/.local/bin
 # Both slices of a release build; `make universal` fails if either is missing from the result.
 ARCHS = arm64 x86_64
-# "-" is an ad-hoc signature (PLAN decision 3). To sign with a Developer ID later, pass SIGN_IDENTITY and
-# CODESIGN_FLAGS on the command line (see the commented steps in .github/workflows/release.yml).
-SIGN_IDENTITY = -
-CODESIGN_FLAGS =
-CODESIGN = codesign --force $(CODESIGN_FLAGS) --sign "$(SIGN_IDENTITY)"
+# Signing. "-", the default, is an ad-hoc signature: enough for a build that stays on this Mac, but macOS blocks a
+# downloaded app signed that way. A release signs with the Developer ID Application certificate (its full name,
+# "Developer ID Application: <name> (<team id>)", or its SHA-1), which also turns on the hardened runtime and a
+# secure timestamp: notarization needs both. RELEASING.md has the steps.
+SIGN_IDENTITY ?= -
+ifeq "$(SIGN_IDENTITY)" "-"
+CODESIGN_FLAGS ?=
+else
+CODESIGN_FLAGS ?= --options runtime --timestamp
+endif
+# Notarization. NOTARY_PROFILE names a notarytool keychain profile (`xcrun notarytool store-credentials <name>`).
+# Set, `make dmg`, `make cli-zip` and `make dist` send the app, the dmg and the CLI zip to Apple's notary service,
+# wait for its answer and staple the tickets. NOTARY_KEYCHAIN, if set, is the keychain holding the profile.
+NOTARY_PROFILE ?=
+NOTARY_KEYCHAIN ?=
+# The recipes read these from the environment, so a name is never pasted into a shell command line.
+export SIGN_IDENTITY NOTARY_PROFILE NOTARY_KEYCHAIN
+CODESIGN = codesign --force $(CODESIGN_FLAGS) --sign "$$SIGN_IDENTITY"
 
 # Paths that rm -rf, rm -f, cp and ln write to: never empty, never relative, and the names never paths. Checked
 # before the first $(shell ...) below, so a bad destination is refused at once, before git or anything else runs.
@@ -89,7 +102,24 @@ plutil -lint -s "$(BUNDLE)/Contents/Info.plist"; \
 $(CODESIGN) "$(BUNDLE)"
 endef
 
-.PHONY: app run install test clean root version-check universal dmg cli-zip checksums dist icon
+# Sends a file to Apple's notary service and waits for its answer (usually a few minutes); anything but Accepted
+# prints Apple's log for the file and stops. Shell steps for a recipe that has set `file`.
+define notarize
+out="$(ROOT)/build/notary-$$(basename "$$file").json"; \
+mkdir -p "$(ROOT)/build"; \
+echo "Notarizing $$(basename "$$file"); Apple usually answers within a few minutes"; \
+xcrun notarytool submit "$$file" --keychain-profile "$$NOTARY_PROFILE" $${NOTARY_KEYCHAIN:+--keychain "$$NOTARY_KEYCHAIN"} --wait --output-format json > "$$out" || true; \
+status="$$(plutil -extract status raw -o - "$$out" 2>/dev/null || true)"; \
+if [ "$$status" != "Accepted" ]; then \
+    echo "error: Apple's notary service didn't accept $$(basename "$$file") (status: $${status:-no answer})"; \
+    id="$$(plutil -extract id raw -o - "$$out" 2>/dev/null || true)"; \
+    test -z "$$id" || xcrun notarytool log "$$id" --keychain-profile "$$NOTARY_PROFILE" $${NOTARY_KEYCHAIN:+--keychain "$$NOTARY_KEYCHAIN"}; \
+    exit 1; \
+fi; \
+rm -f "$$out"
+endef
+
+.PHONY: app run install test clean root version-check signing-check xcode-check universal dmg cli-zip checksums dist icon
 
 root:
 	@test -n "$(ROOT)" && test -f "$(ROOT)/Package.swift" && test -f "$(ROOT)/Resources/Info.plist" || \
@@ -104,8 +134,40 @@ version-check:
 		""|*[!0-9]*) echo "error: BUILD must be a number (is \"$$BUILD\"); pass BUILD=1"; exit 1;; \
 	esac
 
-# Release build of the app for this Mac's architecture, wrapped in an ad-hoc signed bundle.
-app: root version-check
+# NOTARY_PROFILE is a plain name, and notarization needs a Developer ID signature: checked before anything is built.
+signing-check:
+	@LC_ALL=C; case "$$NOTARY_PROFILE" in \
+		"") ;; \
+		[!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) \
+			echo "error: NOTARY_PROFILE must be letters, digits and . _ - and start with a letter or digit (is \"$$NOTARY_PROFILE\")"; exit 1;; \
+		*) \
+			if [ "$$SIGN_IDENTITY" = "-" ]; then \
+				echo "error: notarization needs a Developer ID signature; pass SIGN_IDENTITY too (see RELEASING.md)"; exit 1; \
+			fi;; \
+	esac
+
+# Building the app needs the Xcode app, 26 or later, not only the Command Line Tools: SwiftUI's macros (@State,
+# #Preview) and actool, which compiles the asset catalog, come only with Xcode, and the macOS 26 look needs its SDK.
+# Checked first, so a missing or old Xcode is three clear lines instead of pages of compiler errors.
+xcode-check:
+	@xcrun --find actool > /dev/null 2>&1 || { \
+		echo "error: building Bonsai needs the Xcode app, not only the Command Line Tools (selected: $$(xcode-select -p 2>/dev/null))."; \
+		echo "  Install Xcode 26 or later from the App Store, open it once, then run:"; \
+		echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+		exit 1; \
+	}; \
+	sdk="$$(xcrun --sdk macosx --show-sdk-version 2>/dev/null)"; \
+	case "$${sdk%%.*}" in \
+		""|[0-9]|1[0-9]|2[0-5]) \
+			echo "error: building Bonsai needs Xcode 26 or later; the selected Xcode has the macOS $${sdk:-(unknown)} SDK."; \
+			echo "  Install a newer Xcode from the App Store, open it once, then run:"; \
+			echo "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+			exit 1;; \
+	esac
+
+# Release build of the app for this Mac's architecture, wrapped in a signed bundle (ad-hoc unless SIGN_IDENTITY says
+# otherwise).
+app: root version-check xcode-check
 	swift build --package-path "$(ROOT)" -c release --product $(APP_PRODUCT)
 	@set -e; bin="$$(swift build --package-path "$(ROOT)" -c release --show-bin-path)"; $(bundle_app)
 
@@ -154,8 +216,8 @@ icon: root
 	iconutil -c icns -o "$(ICNS)" "$$work/AppIcon.iconset"; \
 	echo "Wrote $(ICNS)"
 
-# The app and the CLI built for both architectures: build/$(APP_NAME).app and build/cli/$(CLI), ad-hoc signed.
-universal: root version-check
+# The app and the CLI built for both architectures: build/$(APP_NAME).app and build/cli/$(CLI), signed.
+universal: root version-check signing-check xcode-check
 	$(UNIVERSAL_BUILD) --product $(APP_PRODUCT)
 	$(UNIVERSAL_BUILD) --product $(CLI)
 	@set -e; \
@@ -176,9 +238,20 @@ universal: root version-check
 	has_archs "$(UNIVERSAL_CLI)"
 
 # The disk image people drag the app out of: the app, a link to /Applications and the notices. hdiutil sometimes fails
-# with "Resource busy" on CI runners, so it gets three tries.
+# with "Resource busy" on CI runners, so it gets three tries. With NOTARY_PROFILE the app is notarized and stapled
+# before it goes in, so it opens without a network check once copied out; the image is signed with a Developer ID,
+# then notarized and stapled too. spctl checks both as Gatekeeper will.
 dmg: universal
 	@set -e; \
+	if [ -n "$$NOTARY_PROFILE" ]; then \
+		file="$(ROOT)/build/$(APP_NAME)-app.zip"; \
+		rm -f "$$file"; \
+		ditto -c -k --keepParent "$(BUNDLE)" "$$file"; \
+		$(notarize); \
+		rm -f "$$file"; \
+		xcrun stapler staple -q "$(BUNDLE)"; \
+		spctl --assess --type execute "$(BUNDLE)"; \
+	fi; \
 	stage="$(ROOT)/build/dmg"; \
 	rm -rf "$$stage"; \
 	mkdir -p "$$stage" "$(DIST)"; \
@@ -193,15 +266,24 @@ dmg: universal
 		sleep 5; \
 	done; \
 	hdiutil verify -quiet "$(DMG)"; \
-	rm -rf "$$stage"
+	rm -rf "$$stage"; \
+	if [ "$$SIGN_IDENTITY" != "-" ]; then codesign --force --timestamp --sign "$$SIGN_IDENTITY" "$(DMG)"; fi; \
+	if [ -n "$$NOTARY_PROFILE" ]; then \
+		file="$(DMG)"; \
+		$(notarize); \
+		xcrun stapler staple -q "$(DMG)"; \
+		spctl --assess --type open --context context:primary-signature "$(DMG)"; \
+	fi
 
-# The CLI and THIRD_PARTY_NOTICES, side by side at the top of the zip.
+# The CLI and THIRD_PARTY_NOTICES, side by side at the top of the zip. With NOTARY_PROFILE the zip is notarized; a
+# zip can't hold a stapled ticket, so macOS looks the CLI's ticket up online the first time it runs.
 cli-zip: universal
 	@set -e; \
 	mkdir -p "$(DIST)"; \
 	rm -f "$(CLI_ZIP)"; \
 	cp "$(NOTICES)" "$(ROOT)/build/cli/THIRD_PARTY_NOTICES"; \
-	cd "$(ROOT)/build/cli" && zip -q -X "$(CLI_ZIP)" "$(CLI)" THIRD_PARTY_NOTICES
+	(cd "$(ROOT)/build/cli" && zip -q -X "$(CLI_ZIP)" "$(CLI)" THIRD_PARTY_NOTICES); \
+	if [ -n "$$NOTARY_PROFILE" ]; then file="$(CLI_ZIP)"; $(notarize); fi
 
 # Names the files by their bare names, so `shasum -a 256 -c SHA256SUMS` works from inside dist/.
 checksums: dmg cli-zip
@@ -212,6 +294,7 @@ checksums: dmg cli-zip
 	cat SHA256SUMS
 
 # Everything a release uploads: dist/$(APP_NAME)-<version>.dmg, dist/$(CLI)-<version>-macos.zip, dist/SHA256SUMS.
+# The sums are written last, after any signing and stapling changed the files.
 dist: checksums
 	@echo "Built $(VERSION) in $(DIST)"
 

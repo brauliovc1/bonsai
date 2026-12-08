@@ -1,11 +1,13 @@
 name: Release
 
 # Pushing a tag like v1.2.3 tests the code, builds Bonsai-1.2.3.dmg and bonsai-1.2.3-macos.zip with a
-# SHA256SUMS file, and attaches them to a new GitHub release. A tag with a "-" in it (v1.2.3-rc.1) is marked
-# as a pre-release.
+# SHA256SUMS file, signs them with the Developer ID certificate, has Apple notarize them, and attaches them to a
+# new GitHub release. A tag with a "-" in it (v1.2.3-rc.1) is marked as a pre-release. The signing secrets are
+# listed in RELEASING.md; without them a tag push stops before building anything, so no unsigned release is made.
 #
 # Run manually (Actions > Release > Run workflow), it is a dry run: the same tests and the same make dist,
-# built as 0.0.0-dispatch.<run number>, with the files uploaded to the run as an artifact. No release is made.
+# built as 0.0.0-dispatch.<run number>, signed and notarized when the secrets exist (ad-hoc signed when they
+# don't), with the files uploaded to the run as an artifact. No release is made.
 on:
   push:
     tags: ['v*']
@@ -21,7 +23,16 @@ jobs:
     env:
       # What make dist builds: the tag (the "v" is dropped below), or a throwaway version for a manual run.
       RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && format('0.0.0-dispatch.{0}', github.run_number) || github.ref_name }}
+      # Whether the repository has the certificate; the other signing secrets are checked when it is imported.
+      HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERTIFICATE != '' }}
     steps:
+      # The README promises that a downloaded Bonsai opens with no warning, so a release is signed and notarized.
+      - name: Check the signing secrets
+        if: github.event_name == 'push' && env.HAS_SIGNING_SECRETS != 'true'
+        run: |
+          echo "::error::This tag would publish an unsigned release. Add the signing secrets (see RELEASING.md), then push the tag again."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           # The whole history, so the build number (the commit count) is right.
@@ -40,53 +51,47 @@ jobs:
       - name: Test
         run: swift test
 
-      # Both slices (arm64 and x86_64), ad-hoc signed: the app is not notarized, so people open it with
-      # "Open Anyway" on first launch (see the README).
+      # A keychain of this run's own holds the certificate and the notarytool profile, unlocked for 6 hours so
+      # it can't lock during a long notarization. make dist reads SIGN_IDENTITY, NOTARY_PROFILE and
+      # NOTARY_KEYCHAIN from the environment.
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING_SECRETS == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in MACOS_CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            test -n "${!name}" || { echo "::error::The $name secret is missing (see RELEASING.md)"; exit 1; }
+          done
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application/ { print $2; exit }')"
+          test -n "$identity" || { echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate"; exit 1; }
+          xcrun notarytool store-credentials bonsai --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --keychain "$keychain"
+          {
+            echo "SIGN_IDENTITY=$identity"
+            echo "NOTARY_PROFILE=bonsai"
+            echo "NOTARY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+
+      # Both slices (arm64 and x86_64). With the secrets: signed with the hardened runtime, the app and the dmg
+      # notarized and stapled, the CLI zip notarized. Without them (a manual run only): ad-hoc signed.
       - name: Build the release files
         run: make dist VERSION="${RELEASE_VERSION#v}"
-
-      # Developer ID signing and notarization would go here, before "Create the release", once there is an
-      # Apple Developer account. Secrets to add to the repository (names are only suggestions):
-      #   MACOS_CERTIFICATE (the .p12, base64), MACOS_CERTIFICATE_PASSWORD, KEYCHAIN_PASSWORD,
-      #   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD (an app-specific password)
-      # Replace the "Build the release files" step above with these, so the dmg is built from the signed app:
-      #
-      # - name: Import the signing certificate
-      #   env:
-      #     MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-      #     MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-      #     KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      #   run: |
-      #     echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-      #     security create-keychain -p "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
-      #     security default-keychain -s "$RUNNER_TEMP/build.keychain"
-      #     security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
-      #     security import "$RUNNER_TEMP/certificate.p12" -k "$RUNNER_TEMP/build.keychain" \
-      #       -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-      #     security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
-      #       -k "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
-      #
-      # - name: Build the release files, signed with Developer ID
-      #   env:
-      #     SIGN_IDENTITY: Developer ID Application: <your name> (<team id>)
-      #   run: |
-      #     make dist VERSION="${RELEASE_VERSION#v}" SIGN_IDENTITY="$SIGN_IDENTITY" \
-      #       CODESIGN_FLAGS="--options runtime --timestamp"
-      #
-      # - name: Sign and notarize the dmg
-      #   env:
-      #     SIGN_IDENTITY: Developer ID Application: <your name> (<team id>)
-      #     APPLE_ID: ${{ secrets.APPLE_ID }}
-      #     APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      #     APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-      #   run: |
-      #     dmg="dist/Bonsai-${RELEASE_VERSION#v}.dmg"
-      #     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$dmg"
-      #     xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
-      #       --password "$APPLE_APP_PASSWORD" --wait
-      #     xcrun stapler staple "$dmg"
-      #     # Signing and stapling changed the dmg, so write SHA256SUMS again.
-      #     (cd dist && shasum -a 256 *.dmg *.zip > SHA256SUMS)
 
       - name: Upload the files (manual runs only)
         if: github.event_name == 'workflow_dispatch'
@@ -107,3 +112,7 @@ jobs:
             *-*) flags+=(--prerelease) ;;
           esac
           gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}"
+
+      - name: Remove the signing keychain
+        if: always() && env.NOTARY_KEYCHAIN != ''
+        run: security delete-keychain "$NOTARY_KEYCHAIN"
