@@ -22,12 +22,17 @@ brew install --cask brauliovc1/tap/bonsai
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="Bonsai's Overview: 21.9 GB free of 460 GB, and Bonsai can free about 26 GB in tool caches, worktrees, project folders and Xcode DerivedData">
+  <img src="docs/images/overview-light.png" alt="Bonsai's Overview: 23.5 GB ready to prune, drawn as a bonsai whose branches are the worktrees, tool caches, project folders and Xcode DerivedData that can go, with one Review and clean button">
 </picture>
 
 ## One look. Everything you can free.
 
 Bonsai finds what's taking your space, tells you what's safe to delete, and cleans it all in one review: everything ready is listed and ticked, you untick what you want to keep, and one confirm cleans the rest. Each item is checked again right before it goes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png">
+  <img src="docs/images/review-light.png" alt="The review: worktrees, tool caches, project folders and Xcode DerivedData in one list, all ticked, each with its size and why it's safe to delete, Xcode DerivedData opened to show its two folders, and one Prune 23.5 GB button">
+</picture>
 
 <table>
   <tr>
@@ -55,13 +60,13 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
     <td width="38%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/tool-caches-dark.png">
-        <img src="docs/images/tool-caches-light.png" alt="Tool caches: npm, Yarn, pip, CocoaPods, Homebrew, Gradle and SwiftPM caches with their sizes">
+        <img src="docs/images/tool-caches-light.png" alt="Tool caches: npm, Yarn, pip, CocoaPods, Homebrew, Gradle and SwiftPM caches and old Cursor agent versions with their sizes; npm's cache waits while npm is running">
       </picture>
     </td>
     <td width="24%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-dark.png">
-        <img src="docs/images/menu-light.png" alt="The menu-bar window: free space and what's ready to clean">
+        <img src="docs/images/menu-light.png" alt="The menu-bar window: what's ready to prune, a Prune button that opens the review, and free space">
       </picture>
     </td>
   </tr>
