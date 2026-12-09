@@ -25,6 +25,25 @@ public enum OverviewCategory: String, CaseIterable, Identifiable, Sendable {
     public var title: String { section.title }
     public var systemImage: String { section.systemImage }
 
+    /// What the category is and why it can go, for the tree's tooltip on the Overview.
+    public var hint: String {
+        switch self {
+        case .worktrees:
+            "Extra checkouts of your repos that look finished. Removing one keeps its branch, so you can bring it back."
+        case .projectFolders:
+            "node_modules, .next, build and friends in projects you haven't touched in weeks. Your next install or "
+                + "build makes them again."
+        case .toolCaches:
+            "Downloads that package managers keep, like npm, Yarn, pip, Homebrew and SwiftPM. They fetch what they "
+                + "need again."
+        case .dockerSimulators:
+            "Stopped containers, dangling images and unused build cache, plus simulators Xcode can't use anymore. "
+                + "Never volumes."
+        case .derivedData:
+            "Xcode's build data for projects that are no longer on this Mac."
+        }
+    }
+
     /// "Worktrees", "Worktrees or Docker & Simulators", "Worktrees, Tool caches or Xcode DerivedData".
     public static func names(_ categories: [OverviewCategory]) -> String {
         let titles = categories.map(\.title)
