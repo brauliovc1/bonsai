@@ -29,6 +29,9 @@ public struct Settings: Sendable, Codable, Equatable {
     /// projects): when each was turned on; nil: off. They run in auto mode's daily run, each report-only for
     /// `reportOnlyDays` after it is turned on.
     public var autoCleanSince: AutoCleanSwitches
+    /// The app's menu-bar icon shows the bar of what Bonsai can free beside the tree; off, the tree alone, which takes
+    /// less room in a full menu bar.
+    public var menuBarShowsBar: Bool
 
     public init(
         scanRoots: [String] = [],
@@ -40,7 +43,8 @@ public struct Settings: Sendable, Codable, Equatable {
         includeClaudeInAuto: Bool = false,
         lastAutoRun: AutoRunSummary? = nil,
         lowSpaceNotifiedAt: Date? = nil,
-        autoCleanSince: AutoCleanSwitches = AutoCleanSwitches()
+        autoCleanSince: AutoCleanSwitches = AutoCleanSwitches(),
+        menuBarShowsBar: Bool = true
     ) {
         self.scanRoots = scanRoots
         self.idleThresholdDays = idleThresholdDays
@@ -52,11 +56,12 @@ public struct Settings: Sendable, Codable, Equatable {
         self.lastAutoRun = lastAutoRun
         self.lowSpaceNotifiedAt = lowSpaceNotifiedAt
         self.autoCleanSince = autoCleanSince
+        self.menuBarShowsBar = menuBarShowsBar
     }
 
     private enum CodingKeys: String, CodingKey {
         case scanRoots, idleThresholdDays, lowSpaceWarningGB, autoEnabled, autoEnabledAt, reportOnlyDays
-        case includeClaudeInAuto, lastAutoRun, lowSpaceNotifiedAt, autoCleanSince
+        case includeClaudeInAuto, lastAutoRun, lowSpaceNotifiedAt, autoCleanSince, menuBarShowsBar
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,6 +81,7 @@ public struct Settings: Sendable, Codable, Equatable {
         lowSpaceNotifiedAt = try container.decodeIfPresent(Date.self, forKey: .lowSpaceNotifiedAt)
         autoCleanSince = try container.decodeIfPresent(AutoCleanSwitches.self, forKey: .autoCleanSince)
             ?? defaults.autoCleanSince
+        menuBarShowsBar = try container.decodeIfPresent(Bool.self, forKey: .menuBarShowsBar) ?? defaults.menuBarShowsBar
     }
 
     /// What makes these settings unusable; empty when they are fine. A threshold below 7 days would make

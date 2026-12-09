@@ -13,6 +13,7 @@ struct SettingsAndLogTests {
         #expect(settings.idleThresholdDays == 30 && settings.lowSpaceWarningGB == 10 && settings.reportOnlyDays == 7)
         #expect(!settings.autoEnabled && !settings.includeClaudeInAuto)
         #expect(settings.scanRoots.isEmpty && settings.autoEnabledAt == nil && settings.lastAutoRun == nil)
+        #expect(settings.menuBarShowsBar, "the menu-bar icon shows its bar until it is turned off")
     }
 
     @Test func partialFileAndUnknownKeys() throws {
@@ -26,6 +27,19 @@ struct SettingsAndLogTests {
         #expect(settings.reportOnlyDays == 7 && !settings.autoEnabled)
         #expect(settings.lastAutoRun?.removedCount == 2)
         #expect(settings.lastAutoRun?.reportOnly == true)
+        #expect(settings.menuBarShowsBar, "a file from before the setting shows the bar")
+    }
+
+    @Test func theMenuBarBarIsSavedAndRead() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let store = SettingsStore(directory: folder.url)
+        try store.save(Settings(menuBarShowsBar: false))
+        #expect(try store.load().menuBarShowsBar == false)
+        #expect(try String(contentsOf: store.fileURL, encoding: .utf8).contains("\"menuBarShowsBar\" : false"))
+
+        try Data(#"{"menuBarShowsBar": true, "idleThresholdDays": 14}"#.utf8).write(to: store.fileURL)
+        #expect(try store.load().menuBarShowsBar)
     }
 
     @Test func roundTripIsPrettySortedISO8601() throws {
