@@ -1,5 +1,6 @@
 import AppKit
 import CleanAppModel
+import CleanCore
 
 /// The menu-bar label as one image: the bonsai glyph and, after it, a thin rounded bar filled with what Bonsai can
 /// free, on the Overview bar's scale (`MenuBarModel.fillFraction`): empty when there is nothing to prune. Used space
@@ -12,8 +13,11 @@ import CleanAppModel
 /// with the whole bar in system orange, or red under half the warning, so the warning shows even when there is
 /// little to free.
 ///
+/// Those are the standard colours (`MenuBarColors.standard`); Settings can give each level its own, a named macOS
+/// colour, a custom one, or the menu bar's own colours, which draws the image as a template at that level too.
+///
 /// With the bar turned off in Settings (`showsBar` false), the image is the tree alone, narrower in a full menu bar,
-/// and below the warning the tree itself takes the orange or red.
+/// and a level with a colour colours the tree itself.
 enum MenuBarImage {
     static let glyphSize: CGFloat = 16
     static let gap: CGFloat = 3
@@ -22,16 +26,21 @@ enum MenuBarImage {
     /// The tree alone.
     static let treeOnlySize = NSSize(width: glyphSize, height: glyphSize)
 
-    static func make(fraction: Double, level: MenuBarModel.Level, showsBar: Bool, description: String) -> NSImage {
-        let isTemplate = level == .normal || level == .unknown
+    static func make(
+        fraction: Double, level: MenuBarModel.Level, showsBar: Bool, colors: MenuBarColors, description: String
+    ) -> NSImage {
+        let tint = color(of: colors[colorLevel(of: level)])
+        let isTemplate = tint == nil
         let fill = min(max(fraction, 0), 1)
         let image = NSImage(size: showsBar ? size : treeOnlySize, flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let ink = isTemplate ? CGColor(gray: 0, alpha: 1) : NSColor.labelColor.cgColor
+            // Resolved here, at draw time, so a named colour takes the status item's light or dark look.
+            let tintColor = tint?.cgColor
             if showsBar {
-                draw(in: context, ink: ink, barColor: fillColor(level) ?? ink, fill: fill)
+                draw(in: context, ink: ink, barColor: tintColor ?? ink, fill: fill)
             } else {
-                drawTree(in: context, ink: fillColor(level) ?? ink)
+                drawTree(in: context, ink: tintColor ?? ink)
             }
             return true
         }
@@ -40,12 +49,41 @@ enum MenuBarImage {
         return image
     }
 
-    /// nil = the ink colour.
-    private static func fillColor(_ level: MenuBarModel.Level) -> CGColor? {
+    /// A level's colour as AppKit draws it; nil for the menu bar's own colours (a template image).
+    static func color(of color: MenuBarColor) -> NSColor? {
+        switch color {
+        case .menuBar: return nil
+        case .named(let named): return systemColor(named)
+        case .custom:
+            guard let rgb = color.rgb else { return nil }
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        }
+    }
+
+    /// Free space not known yet draws like enough space: an empty bar.
+    static func colorLevel(of level: MenuBarModel.Level) -> MenuBarColors.Level {
         switch level {
-        case .unknown, .normal: nil
-        case .low: NSColor.systemOrange.cgColor
-        case .veryLow: NSColor.systemRed.cgColor
+        case .unknown, .normal: .normal
+        case .low: .low
+        case .veryLow: .veryLow
+        }
+    }
+
+    private static func systemColor(_ named: MenuBarColor.Named) -> NSColor {
+        switch named {
+        case .red: .systemRed
+        case .orange: .systemOrange
+        case .yellow: .systemYellow
+        case .green: .systemGreen
+        case .mint: .systemMint
+        case .teal: .systemTeal
+        case .cyan: .systemCyan
+        case .blue: .systemBlue
+        case .indigo: .systemIndigo
+        case .purple: .systemPurple
+        case .pink: .systemPink
+        case .brown: .systemBrown
+        case .gray: .systemGray
         }
     }
 

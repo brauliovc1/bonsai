@@ -1,5 +1,6 @@
 import AppKit
 import CleanAppModel
+import CleanCore
 import SwiftUI
 
 /// The menu-bar item: the bonsai glyph and the bar of what Bonsai can free (`MenuBarImage`), or the glyph alone when the
@@ -14,7 +15,7 @@ struct MenuBarLabel: View {
         let _ = colorScheme
         Image(nsImage: MenuBarImage.make(
             fraction: model.fillFraction, level: model.level, showsBar: model.showsBar,
-            description: model.accessibilityText
+            colors: model.colors, description: model.accessibilityText
         ))
         .accessibilityLabel(model.accessibilityText)
         .help(model.helpText)

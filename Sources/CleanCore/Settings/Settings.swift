@@ -32,6 +32,9 @@ public struct Settings: Sendable, Codable, Equatable {
     /// The app's menu-bar icon shows the bar of what Bonsai can free beside the tree; off, the tree alone, which takes
     /// less room in a full menu bar.
     public var menuBarShowsBar: Bool
+    /// The menu-bar icon's colour in each level of free space: standard is the menu bar's own colours, orange below the
+    /// low-space warning and red under half of it. The low-space notification comes whatever the colours.
+    public var menuBarColors: MenuBarColors
 
     public init(
         scanRoots: [String] = [],
@@ -44,7 +47,8 @@ public struct Settings: Sendable, Codable, Equatable {
         lastAutoRun: AutoRunSummary? = nil,
         lowSpaceNotifiedAt: Date? = nil,
         autoCleanSince: AutoCleanSwitches = AutoCleanSwitches(),
-        menuBarShowsBar: Bool = true
+        menuBarShowsBar: Bool = true,
+        menuBarColors: MenuBarColors = .standard
     ) {
         self.scanRoots = scanRoots
         self.idleThresholdDays = idleThresholdDays
@@ -57,11 +61,13 @@ public struct Settings: Sendable, Codable, Equatable {
         self.lowSpaceNotifiedAt = lowSpaceNotifiedAt
         self.autoCleanSince = autoCleanSince
         self.menuBarShowsBar = menuBarShowsBar
+        self.menuBarColors = menuBarColors
     }
 
     private enum CodingKeys: String, CodingKey {
         case scanRoots, idleThresholdDays, lowSpaceWarningGB, autoEnabled, autoEnabledAt, reportOnlyDays
         case includeClaudeInAuto, lastAutoRun, lowSpaceNotifiedAt, autoCleanSince, menuBarShowsBar
+        case menuBarColors
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,6 +88,7 @@ public struct Settings: Sendable, Codable, Equatable {
         autoCleanSince = try container.decodeIfPresent(AutoCleanSwitches.self, forKey: .autoCleanSince)
             ?? defaults.autoCleanSince
         menuBarShowsBar = try container.decodeIfPresent(Bool.self, forKey: .menuBarShowsBar) ?? defaults.menuBarShowsBar
+        menuBarColors = try container.decodeIfPresent(MenuBarColors.self, forKey: .menuBarColors) ?? defaults.menuBarColors
     }
 
     /// What makes these settings unusable; empty when they are fine. A threshold below 7 days would make

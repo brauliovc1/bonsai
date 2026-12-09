@@ -46,7 +46,7 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
   </tr>
   <tr>
     <td><b>Xcode DerivedData</b><br>Build data of projects that no longer exist.</td>
-    <td><b>In your menu bar</b><br>Free space at a glance, how much is ready to clean, and Prune right from there. Short on room? Show just the tree.</td>
+    <td><b>In your menu bar</b><br>Free space at a glance, how much is ready to clean, and Prune right from there. Short on room? Show just the tree, and pick its colour for each level of free space, or keep the menu bar's own.</td>
   </tr>
 </table>
 

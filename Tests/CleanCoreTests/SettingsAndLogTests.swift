@@ -14,6 +14,7 @@ struct SettingsAndLogTests {
         #expect(!settings.autoEnabled && !settings.includeClaudeInAuto)
         #expect(settings.scanRoots.isEmpty && settings.autoEnabledAt == nil && settings.lastAutoRun == nil)
         #expect(settings.menuBarShowsBar, "the menu-bar icon shows its bar until it is turned off")
+        #expect(settings.menuBarColors == .standard, "and has the standard colours until they are changed")
     }
 
     @Test func partialFileAndUnknownKeys() throws {
@@ -28,6 +29,7 @@ struct SettingsAndLogTests {
         #expect(settings.lastAutoRun?.removedCount == 2)
         #expect(settings.lastAutoRun?.reportOnly == true)
         #expect(settings.menuBarShowsBar, "a file from before the setting shows the bar")
+        #expect(settings.menuBarColors == .standard, "and the standard colours")
     }
 
     @Test func theMenuBarBarIsSavedAndRead() throws {
