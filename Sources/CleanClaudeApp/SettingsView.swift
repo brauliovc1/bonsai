@@ -22,7 +22,8 @@ struct SettingsView: View {
     }
 }
 
-/// General: scan roots, the idle threshold, and the low-space warning. Every change is saved at once.
+/// General: scan roots, the idle threshold, the low-space warning, and the menu-bar icon's bar. Every change is saved
+/// at once.
 struct GeneralSettingsView: View {
     let model: SettingsModel
     @State private var selection: String?
@@ -62,6 +63,13 @@ struct GeneralSettingsView: View {
                     Text("Warn below \(model.lowSpaceWarningGB) GB free")
                         .monospacedDigit()
                 }
+            }
+            Section("Menu bar") {
+                Toggle("Show the bar beside the tree", isOn: menuBarBarBinding)
+                Text("The bar fills with what Bonsai can free. Without it, the icon is just the tree and takes less "
+                    + "room in a full menu bar; the tree turns orange when space is low.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -103,6 +111,10 @@ struct GeneralSettingsView: View {
 
     private var lowSpaceBinding: Binding<Int> {
         Binding(get: { model.lowSpaceWarningGB }, set: { model.setLowSpaceWarning($0) })
+    }
+
+    private var menuBarBarBinding: Binding<Bool> {
+        Binding(get: { model.menuBarShowsBar }, set: { model.setMenuBarShowsBar($0) })
     }
 
     private func add() {

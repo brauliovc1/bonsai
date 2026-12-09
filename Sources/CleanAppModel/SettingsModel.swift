@@ -2,7 +2,8 @@ import CleanCore
 import Foundation
 import Observation
 
-/// The General tab of Settings: scan roots, the idle threshold and the low-space warning. Every change is
+/// The General tab of Settings: scan roots, the idle threshold, the low-space warning and the menu-bar icon's bar.
+/// Every change is
 /// read from `settings.json`, changed, and saved again through `SettingsStore`, so keys other screens or
 /// the CLI own are kept, and a file that can't be read is never overwritten. Changing the roots or the
 /// threshold scans again.
@@ -19,6 +20,8 @@ public final class SettingsModel {
     public private(set) var refusedRoots: [ScanRootRule.Refusal] = []
     public private(set) var idleThresholdDays = Settings().idleThresholdDays
     public private(set) var lowSpaceWarningGB = Settings().lowSpaceWarningGB
+    /// The menu-bar icon shows the bar of what Bonsai can free beside the tree.
+    public private(set) var menuBarShowsBar = Settings().menuBarShowsBar
     /// Why settings couldn't be read or saved; the controls then change nothing.
     public private(set) var error: String?
     /// The Settings window's tab; the Overview's "Turn on…" opens it on auto mode. Kept in memory only.
@@ -113,6 +116,14 @@ public final class SettingsModel {
         update { $0.lowSpaceWarningGB = clamped }
     }
 
+    // MARK: - Menu bar
+
+    /// Shows or hides the bar beside the tree in the menu bar. The icon redraws at once; nothing to scan again.
+    public func setMenuBarShowsBar(_ shows: Bool) {
+        guard shows != menuBarShowsBar else { return }
+        update { $0.menuBarShowsBar = shows }
+    }
+
     // MARK: - Saving
 
     @discardableResult
@@ -135,5 +146,6 @@ public final class SettingsModel {
         refusedRoots = settings.refusedScanRoots(home: app.environment.homeDirectory)
         idleThresholdDays = settings.idleThresholdDays
         lowSpaceWarningGB = settings.lowSpaceWarningGB
+        menuBarShowsBar = settings.menuBarShowsBar
     }
 }

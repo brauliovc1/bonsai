@@ -4,9 +4,9 @@ import Observation
 
 /// The menu-bar label: the bonsai glyph and a bar filled with what Bonsai can free, on the Overview bar's scale (the
 /// free space a cleanup would leave): empty when there is nothing to prune, orange below the low-space warning and red
-/// under half of it. Used space Bonsai can't free (macOS, apps, your own files) isn't drawn. The exact numbers are in
-/// the tooltip and the accessibility label; at most one low-space notification a day (the date is kept in
-/// `settings.json`).
+/// under half of it. Used space Bonsai can't free (macOS, apps, your own files) isn't drawn. With the bar turned off in
+/// Settings (`showsBar`), the tree alone takes those colours. The exact numbers are in the tooltip and the accessibility
+/// label; at most one low-space notification a day (the date is kept in `settings.json`).
 @MainActor
 @Observable
 public final class MenuBarModel {
@@ -47,6 +47,8 @@ public final class MenuBarModel {
     @ObservationIgnored var lowSpaceSizes: (@MainActor () async -> (safe: Int64, total: Int64))?
 
     public var freeSpaceText: String { FreeSpaceText.label(app.disk.freeBytes) }
+    /// The icon draws the bar beside the tree (`Settings.menuBarShowsBar`).
+    public var showsBar: Bool { app.settings.menuBarShowsBar }
     public var isLow: Bool { FreeSpaceText.isLow(app.disk.freeBytes, warningGB: app.settings.lowSpaceWarningGB) }
 
     /// The bar's fill: what Bonsai can free as a share of the free space it would leave (`SpaceBreakdown`), 0...1;

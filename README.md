@@ -46,7 +46,7 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
   </tr>
   <tr>
     <td><b>Xcode DerivedData</b><br>Build data of projects that no longer exist.</td>
-    <td><b>In your menu bar</b><br>Free space at a glance, how much is ready to clean, and Prune right from there.</td>
+    <td><b>In your menu bar</b><br>Free space at a glance, how much is ready to clean, and Prune right from there. Short on room? Show just the tree.</td>
   </tr>
 </table>
 
@@ -125,7 +125,7 @@ brew install --cask brauliovc1/tap/bonsai
 
 **Uninstalling.** If you turned on **Launch at login**, turn it off first in **Settings… › Auto mode**. Quit Bonsai and drag it from Applications to the Trash. Its settings and log stay in `~/Library/Application Support/Bonsai`; to remove them too, open that folder with Finder's **Go › Go to Folder…** and move it to the Trash. With Homebrew, `brew uninstall --cask --zap bonsai` removes the app and its settings.
 
-**I can't see the icon.** You don't need it: open Bonsai again from Applications and its window opens. When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. To make room, quit another menu-bar app, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
+**I can't see the icon.** You don't need it: open Bonsai again from Applications and its window opens. When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. To make room, turn off **Settings… › General › Show the bar beside the tree** so Bonsai's icon is just the tree, quit another menu-bar app, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
 
 **macOS says it can't verify that Bonsai is free of malware.** That doesn't happen with the download from this page, which Apple has notarized. Delete the copy you have and download it again from [Releases](https://github.com/brauliovc1/bonsai/releases/latest).
 </details>

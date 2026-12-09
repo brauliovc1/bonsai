@@ -133,6 +133,22 @@ struct SettingsModelTests {
         #expect(app.scanCount == scans)
     }
 
+    @Test func theMenuBarBarIsSavedWithoutAScan() async throws {
+        let (fixture, app, model) = try await makeWorld()
+        defer { fixture.remove() }
+        let scans = app.scanCount
+        let menuBar = MenuBarModel(app: app)
+        #expect(model.menuBarShowsBar && menuBar.showsBar)
+
+        model.setMenuBarShowsBar(false)
+        #expect(!model.menuBarShowsBar)
+        #expect(try saved(app).menuBarShowsBar == false)
+        #expect(!app.settings.menuBarShowsBar && !menuBar.showsBar, "the icon redraws without the bar")
+        model.setMenuBarShowsBar(true)
+        #expect(try saved(app).menuBarShowsBar && menuBar.showsBar)
+        #expect(app.scanCount == scans, "nothing to scan again")
+    }
+
     @Test func keysOwnedByOtherScreensAndTheCLIAreKept() async throws {
         let (fixture, app, model) = try await makeWorld()
         defer { fixture.remove() }

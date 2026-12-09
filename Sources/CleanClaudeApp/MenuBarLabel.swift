@@ -2,8 +2,8 @@ import AppKit
 import CleanAppModel
 import SwiftUI
 
-/// The menu-bar item: the bonsai glyph and the bar of what Bonsai can free (`MenuBarImage`). The numbers are in the
-/// tooltip, the accessibility label and the menu window.
+/// The menu-bar item: the bonsai glyph and the bar of what Bonsai can free (`MenuBarImage`), or the glyph alone when the
+/// bar is turned off in Settings. The numbers are in the tooltip, the accessibility label and the menu window.
 struct MenuBarLabel: View {
     let model: MenuBarModel
     @Environment(\.openWindow) private var openWindow
@@ -13,7 +13,8 @@ struct MenuBarLabel: View {
     var body: some View {
         let _ = colorScheme
         Image(nsImage: MenuBarImage.make(
-            fraction: model.fillFraction, level: model.level, description: model.accessibilityText
+            fraction: model.fillFraction, level: model.level, showsBar: model.showsBar,
+            description: model.accessibilityText
         ))
         .accessibilityLabel(model.accessibilityText)
         .help(model.helpText)

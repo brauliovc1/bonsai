@@ -33,6 +33,7 @@ struct SettingsCommand: AsyncParsableCommand {
         }
         rows.append(["idleThresholdDays", "\(settings.idleThresholdDays)"])
         rows.append(["lowSpaceWarningGB", "\(settings.lowSpaceWarningGB)"])
+        rows.append(["menuBarShowsBar", "\(settings.menuBarShowsBar)"])
         rows.append(["autoEnabled", "\(settings.autoEnabled)"])
         rows.append(["autoEnabledAt", settings.autoEnabledAt.map(DateText.short) ?? "-"])
         rows.append(["reportOnlyDays", "\(settings.reportOnlyDays)"])
