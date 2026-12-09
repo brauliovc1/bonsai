@@ -9,16 +9,19 @@ struct MainWindowView: View {
     let models: ScreenModels
     @Bindable private var navigation: NavigationModel
     @Bindable private var cleanAll: CleanAllModel
+    /// The usage screens of coding tools that aren't on this Mac, left out of the sidebar; looked at again on opening.
+    @State private var hiddenSections: Set<SidebarSection>
 
     init(models: ScreenModels) {
         self.models = models
         navigation = models.navigation
         cleanAll = models.cleanAll
+        _hiddenSections = State(initialValue: models.sectionsWithoutData())
     }
 
     var body: some View {
         NavigationSplitView {
-            AppSidebar(summary: models.overview.summary, selection: $navigation.section)
+            AppSidebar(summary: models.overview.summary, selection: $navigation.section, hidden: hiddenSections)
                 .navigationSplitViewColumnWidth(min: 214, ideal: 240)
         } detail: {
             detail
@@ -31,7 +34,10 @@ struct MainWindowView: View {
         }
         // A review asked for from the menu window or a notification starts here, with the window on screen. Not a
         // `.task(id:)`: starting it changes the id, which would cancel the fresh look it starts.
-        .onAppear { Task { await cleanAll.startRequestedReview() } }
+        .onAppear {
+            hiddenSections = models.sectionsWithoutData()
+            Task { await cleanAll.startRequestedReview() }
+        }
         .onChange(of: cleanAll.isReviewRequested) { _, requested in
             if requested { Task { await cleanAll.startRequestedReview() } }
         }
@@ -48,20 +54,24 @@ struct MainWindowView: View {
         case .derivedData: DerivedDataView(model: models.derivedData)
         case .recentlyRemoved: RecentlyRemovedView(model: models.removals)
         case .claudeUsage: ClaudeUsageView(model: models.claudeUsage)
+        case .codexUsage: CodingToolUsageView(model: models.codexUsage)
+        case .cursorUsage: CodingToolUsageView(model: models.cursorUsage)
         }
     }
 }
 
-/// The sidebar: "Clean up" with what each screen can free as a trailing badge, then "History and info".
+/// The sidebar: "Clean up" with what each screen can free as a trailing badge, then "History and info". `hidden`: screens
+/// with nothing to show on this Mac (a coding tool that isn't installed).
 struct AppSidebar: View {
     let summary: ReclaimSummary
     @Binding var selection: SidebarSection?
+    var hidden: Set<SidebarSection> = []
 
     var body: some View {
         List(selection: $selection) {
             ForEach(SidebarSection.Group.allCases) { group in
                 Section(group.title) {
-                    ForEach(group.sections) { section in
+                    ForEach(group.sections.filter { !hidden.contains($0) }) { section in
                         SidebarRow(section: section, badge: section.badge(in: summary))
                             .tag(section)
                     }

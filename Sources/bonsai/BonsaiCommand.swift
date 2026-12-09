@@ -16,6 +16,8 @@ struct BonsaiCommand: AsyncParsableCommand {
             DockerCommand.self,
             SimulatorsCommand.self,
             ClaudeUsageCommand.self,
+            CodexUsageCommand.self,
+            CursorUsageCommand.self,
             LightCleanCommand.self,
             DerivedDataCommand.self,
             ProjectsCommand.self,
