@@ -149,6 +149,25 @@ struct SettingsModelTests {
         #expect(app.scanCount == scans, "nothing to scan again")
     }
 
+    @Test func menuBarColoursAreSavedPerLevelWithoutAScan() async throws {
+        let (fixture, app, model) = try await makeWorld()
+        defer { fixture.remove() }
+        let scans = app.scanCount
+        let menuBar = MenuBarModel(app: app)
+        #expect(model.menuBarColors == .standard && menuBar.colors == .standard)
+
+        model.setMenuBarColor(.menuBar, for: .low)
+        model.setMenuBarColor(.custom("#22AA44"), for: .normal)
+        #expect(model.menuBarColors == MenuBarColors(normal: .custom("#22AA44"), low: .menuBar))
+        #expect(try saved(app).menuBarColors == model.menuBarColors)
+        #expect(menuBar.colors[.low] == .menuBar, "the icon redraws in the menu bar's own colours when space is low")
+        #expect(menuBar.showsBar, "the bar setting is its own")
+
+        model.resetMenuBarColors()
+        #expect(try saved(app).menuBarColors == .standard && menuBar.colors == .standard)
+        #expect(app.scanCount == scans, "nothing to scan again")
+    }
+
     @Test func keysOwnedByOtherScreensAndTheCLIAreKept() async throws {
         let (fixture, app, model) = try await makeWorld()
         defer { fixture.remove() }

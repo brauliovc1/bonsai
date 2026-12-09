@@ -2,7 +2,8 @@ import CleanCore
 import Foundation
 import Observation
 
-/// The General tab of Settings: scan roots, the idle threshold, the low-space warning and the menu-bar icon's bar.
+/// The General tab of Settings: scan roots, the idle threshold, the low-space warning and the menu-bar icon's bar and
+/// colours.
 /// Every change is
 /// read from `settings.json`, changed, and saved again through `SettingsStore`, so keys other screens or
 /// the CLI own are kept, and a file that can't be read is never overwritten. Changing the roots or the
@@ -22,6 +23,8 @@ public final class SettingsModel {
     public private(set) var lowSpaceWarningGB = Settings().lowSpaceWarningGB
     /// The menu-bar icon shows the bar of what Bonsai can free beside the tree.
     public private(set) var menuBarShowsBar = Settings().menuBarShowsBar
+    /// The menu-bar icon's colour in each level of free space.
+    public private(set) var menuBarColors = Settings().menuBarColors
     /// Why settings couldn't be read or saved; the controls then change nothing.
     public private(set) var error: String?
     /// The Settings window's tab; the Overview's "Turn on…" opens it on auto mode. Kept in memory only.
@@ -124,6 +127,19 @@ public final class SettingsModel {
         update { $0.menuBarShowsBar = shows }
     }
 
+    /// Sets the menu-bar icon's colour for one level of free space. The icon redraws at once; the low-space notification
+    /// is unchanged.
+    public func setMenuBarColor(_ color: MenuBarColor, for level: MenuBarColors.Level) {
+        guard menuBarColors[level] != color else { return }
+        update { $0.menuBarColors[level] = color }
+    }
+
+    /// Back to the standard colours: the menu bar's own, orange and red.
+    public func resetMenuBarColors() {
+        guard menuBarColors != .standard else { return }
+        update { $0.menuBarColors = .standard }
+    }
+
     // MARK: - Saving
 
     @discardableResult
@@ -147,5 +163,6 @@ public final class SettingsModel {
         idleThresholdDays = settings.idleThresholdDays
         lowSpaceWarningGB = settings.lowSpaceWarningGB
         menuBarShowsBar = settings.menuBarShowsBar
+        menuBarColors = settings.menuBarColors
     }
 }
