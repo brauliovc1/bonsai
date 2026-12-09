@@ -6,6 +6,11 @@ import SwiftUI
 /// low on the right). A pad grows with what its category can free; a category with nothing to free keeps a small,
 /// neatly kept pad. Each pad with something on it wears a glass tag with its size. When a pad shrinks (a cleanup), a
 /// few leaves fall from it. The tree grows in once per launch; under Reduce Motion it is simply there.
+///
+/// On the Overview (`onSelect` set), the tree follows the pointer as one view and works out which pad is under it from
+/// the pads' own shapes and tags: that pad lights up and a tooltip says what it is, what it can free, and that a click
+/// opens it. (Each pad's layer covers the whole drawing, so pads tracking the pointer themselves only ever lit the top
+/// one.)
 struct BonsaiTree: View {
     struct Pad: Equatable, Identifiable {
         let category: OverviewCategory
@@ -24,21 +29,23 @@ struct BonsaiTree: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = BonsaiTree.hasGrown
+    /// The pad under the pointer, while there is one.
+    @State private var hovered: OverviewCategory?
 
     /// Grown once per launch, so coming back to the Overview doesn't replay it.
     @MainActor private static var hasGrown = false
 
     var body: some View {
         let scale = height / Self.design.height
-        let reference = Double(max(pads.map(\.bytes).max() ?? 0, 4_000_000_000))
-        ZStack(alignment: .topLeading) {
+        let reference = Self.reference(pads)
+        tracksPointer(ZStack(alignment: .topLeading) {
             TreeFrame()
             ForEach(pads) { pad in
                 PadLayer(
                     pad: pad,
                     radius: grown ? Self.radius(pad.bytes, reference: reference) : 3,
                     showsTag: showsTags && pad.bytes > 0,
-                    onSelect: onSelect
+                    lit: onSelect != nil && pad.bytes > 0 && hovered == pad.category
                 )
                 // Grows in branch by branch; shrinks with a spring when pruned.
                 .animation(
@@ -48,9 +55,10 @@ struct BonsaiTree: View {
                 .animation(reduceMotion ? nil : .spring(duration: 0.8, bounce: 0.22), value: pad.bytes)
             }
         }
-        .frame(width: Self.design.width, height: Self.design.height, alignment: .topLeading)
+        .frame(width: Self.design.width, height: Self.design.height, alignment: .topLeading))
         .scaleEffect(scale, anchor: .topLeading)
         .frame(width: Self.design.width * scale, height: Self.design.height * scale, alignment: .topLeading)
+        .overlay(alignment: .topLeading) { tooltip(scale: scale) }
         .onAppear {
             guard !grown else { return }
             BonsaiTree.hasGrown = true
@@ -61,10 +69,105 @@ struct BonsaiTree: View {
         .accessibilityValue(accessibilityValue)
     }
 
+    // MARK: The pointer
+
+    /// On the Overview, the whole drawing follows the pointer: the pad under it lights up and gets a tooltip, and a click
+    /// on a pad with something on it opens its screen. Elsewhere the tree stays still.
+    @ViewBuilder
+    private func tracksPointer(_ drawing: some View) -> some View {
+        if let onSelect {
+            drawing
+                .contentShape(Rectangle())
+                .onContinuousHover(coordinateSpace: .local) { phase in
+                    let category: OverviewCategory?
+                    switch phase {
+                    case .active(let point): category = padCategory(at: point)
+                    case .ended: category = nil
+                    }
+                    guard category != hovered else { return }
+                    withAnimation(.easeOut(duration: 0.18)) { hovered = category }
+                }
+                .onTapGesture(coordinateSpace: .local) { point in
+                    guard let category = padCategory(at: point),
+                          pads.contains(where: { $0.category == category && $0.bytes > 0 }) else { return }
+                    onSelect(category)
+                }
+        } else {
+            drawing
+        }
+    }
+
+    /// The pad under `point` on the 380 x 360 drawing, its foliage or its tag; the last drawn wins.
+    private func padCategory(at point: CGPoint) -> OverviewCategory? {
+        let reference = Self.reference(pads)
+        for pad in pads.reversed() {
+            let radius = grown ? Self.radius(pad.bytes, reference: reference) : 3
+            let anchor = Self.anchor(pad.category)
+            if PadShape(seed: Self.branch(pad.category)).path(in: Self.padBox(anchor: anchor, radius: radius)).contains(point) {
+                return pad.category
+            }
+            if showsTags, pad.bytes > 0, Self.tagFrame(anchor: anchor, radius: radius).contains(point) {
+                return pad.category
+            }
+        }
+        return nil
+    }
+
+    /// The hovered pad's tooltip, at full size whatever the tree's: above the two low pads, and below the three upper
+    /// ones, which have too little room above them, kept within the tree's width. It hangs from a one-point pin placed at
+    /// that spot (its bottom or top edge on the pin), so its own height never has to be known. It never takes the
+    /// pointer, so the pad under it stays hovered.
+    @ViewBuilder
+    private func tooltip(scale: CGFloat) -> some View {
+        if onSelect != nil, let hovered, let pad = pads.first(where: { $0.category == hovered }) {
+            let radius = grown ? Self.radius(pad.bytes, reference: Self.reference(pads)) : 3
+            let anchor = Self.anchor(pad.category)
+            let box = Self.padBox(anchor: anchor, radius: radius)
+            let above = anchor.y >= 180
+            let top = showsTags && pad.bytes > 0 ? Self.tagFrame(anchor: anchor, radius: radius).minY : box.minY
+            let y = (above ? top - 6 : box.maxY + box.height * 0.09 + 8) * scale
+            let half = PadTooltip.width / 2
+            let x = min(max(anchor.x * scale, half - 12), Self.design.width * scale - half + 12)
+            Color.clear
+                .frame(width: 1, height: 1)
+                .overlay(alignment: above ? .bottom : .top) {
+                    PadTooltip(pad: pad).fixedSize()
+                }
+                .position(x: x, y: y)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .id(pad.category)
+        }
+    }
+
     private var accessibilityValue: String {
         let growing = pads.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
         guard !growing.isEmpty else { return "Every pad is neatly pruned" }
         return growing.map { "\($0.category.title) \(DisplayText.bytes($0.bytes))" }.joined(separator: ", ")
+    }
+
+    /// What the pads' sizes are measured against: the largest, at least 4 GB.
+    static func reference(_ pads: [Pad]) -> Double {
+        Double(max(pads.map(\.bytes).max() ?? 0, 4_000_000_000))
+    }
+
+    static func anchor(_ category: OverviewCategory) -> CGPoint { anchors[branch(category)] }
+
+    /// A pad's foliage around its branch tip.
+    static func padBox(anchor: CGPoint, radius: Double) -> CGRect {
+        CGRect(x: anchor.x - radius * 1.3, y: anchor.y - radius * 0.72, width: radius * 2.6, height: radius * 1.44)
+    }
+
+    /// Where a pad's tag sits: above the pad, toward the outside of the tree.
+    static func tagCenter(anchor: CGPoint, radius: Double) -> CGPoint {
+        let left = anchor.x < 190
+        return CGPoint(x: anchor.x + (left ? -radius * 0.45 : radius * 0.45), y: anchor.y - radius * 0.72 - 14)
+    }
+
+    /// The tag's area for the pointer: a tag draws about 90 x 26 points.
+    static func tagFrame(anchor: CGPoint, radius: Double) -> CGRect {
+        let center = tagCenter(anchor: anchor, radius: radius)
+        return CGRect(x: center.x - 48, y: center.y - 14, width: 96, height: 28)
     }
 
     /// A pad's radius: 26 to 54 points with the square root of its share of the largest (at least 4 GB, so a tree
@@ -105,9 +208,9 @@ private struct PadLayer: View, Animatable {
     let pad: BonsaiTree.Pad
     var radius: Double
     let showsTag: Bool
-    let onSelect: ((OverviewCategory) -> Void)?
+    /// The pointer is on it (the tree works that out).
+    let lit: Bool
 
-    @State private var hovering = false
     @State private var fall: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -116,30 +219,21 @@ private struct PadLayer: View, Animatable {
         set { radius = newValue }
     }
 
-    private var anchor: CGPoint { BonsaiTree.anchors[BonsaiTree.branch(pad.category)] }
+    private var anchor: CGPoint { BonsaiTree.anchor(pad.category) }
 
-    private var box: CGRect {
-        CGRect(x: anchor.x - radius * 1.3, y: anchor.y - radius * 0.72, width: radius * 2.6, height: radius * 1.44)
-    }
+    private var box: CGRect { BonsaiTree.padBox(anchor: anchor, radius: radius) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 PadPainter.draw(in: &context, box: box, seed: BonsaiTree.branch(pad.category), tidy: pad.bytes == 0,
-                                lit: hovering)
+                                lit: lit)
             }
             .frame(width: BonsaiTree.design.width, height: BonsaiTree.design.height)
-            .contentShape(PadShape(seed: BonsaiTree.branch(pad.category)).path(in: box))
-            .onHover { inside in
-                guard onSelect != nil, pad.bytes > 0 else { return }
-                withAnimation(.easeOut(duration: 0.18)) { hovering = inside }
-            }
-            .onTapGesture {
-                if pad.bytes > 0 { onSelect?(pad.category) }
-            }
+            .allowsHitTesting(false)
             if showsTag {
-                PadTag(systemImage: pad.category.systemImage, text: DisplayText.bytes(pad.bytes), lit: hovering)
-                    .position(tagPosition)
+                PadTag(systemImage: pad.category.systemImage, text: DisplayText.bytes(pad.bytes), lit: lit)
+                    .position(BonsaiTree.tagCenter(anchor: anchor, radius: radius))
             }
             if let fall {
                 LeafFall(origin: CGPoint(x: anchor.x, y: anchor.y + radius * 0.3), spread: radius, start: fall)
@@ -157,11 +251,6 @@ private struct PadLayer: View, Animatable {
                 if fall == start { fall = nil }
             }
         }
-    }
-
-    private var tagPosition: CGPoint {
-        let left = anchor.x < 190
-        return CGPoint(x: anchor.x + (left ? -radius * 0.45 : radius * 0.45), y: anchor.y - radius * 0.72 - 14)
     }
 }
 
@@ -182,6 +271,47 @@ private struct PadTag: View {
         .bonsaiGlass(in: Capsule())
         .scaleEffect(lit ? 1.06 : 1)
         .fixedSize()
+        .allowsHitTesting(false)
+    }
+}
+
+/// What a pad stands for, while the pointer is on it: the category and what it can free, what it is, and that a click
+/// opens it.
+private struct PadTooltip: View {
+    /// Its width, padding included.
+    static let width: CGFloat = 260
+
+    let pad: BonsaiTree.Pad
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: pad.category.systemImage)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.jadeText)
+                Text(pad.category.title)
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 14)
+                Text(pad.bytes > 0 ? DisplayText.bytes(pad.bytes) : "Nothing to free")
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(pad.bytes > 0 ? Palette.jadeText : .secondary)
+            }
+            Text(pad.category.hint)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if pad.bytes > 0 {
+                Label("Click to review and clean", systemImage: "arrow.right.circle.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.jadeText)
+            }
+        }
+        .frame(width: Self.width - 24, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .bonsaiGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
         .allowsHitTesting(false)
     }
 }
