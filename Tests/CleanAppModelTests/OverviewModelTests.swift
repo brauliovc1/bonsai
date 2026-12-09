@@ -38,7 +38,9 @@ struct OverviewModelTests {
         #expect(SidebarSection.Group.cleanUp.sections.map(\.title) == [
             "Overview", "Worktrees", "Project folders", "Tool caches", "Docker & Simulators", "Xcode DerivedData",
         ])
-        #expect(SidebarSection.Group.historyAndInfo.sections.map(\.title) == ["Recently removed", "Claude usage"])
+        #expect(SidebarSection.Group.historyAndInfo.sections.map(\.title) == [
+            "Recently removed", "Claude usage", "Codex usage", "Cursor usage",
+        ])
         #expect(SidebarSection.allCases == SidebarSection.Group.allCases.flatMap(\.sections))
         #expect(Set(SidebarSection.allCases.map(\.systemImage)).count == SidebarSection.allCases.count)
         #expect(SidebarSection.Group.historyAndInfo.sections.allSatisfy { $0.reclaimParts.isEmpty })

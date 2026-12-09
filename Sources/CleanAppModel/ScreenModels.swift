@@ -14,6 +14,8 @@ public final class ScreenModels {
     public let dockerSimulators: DockerSimulatorsModel
     public let caches: CachesModel
     public let claudeUsage: ClaudeUsageModel
+    public let codexUsage: CodingToolUsageModel
+    public let cursorUsage: CodingToolUsageModel
     public let overview: OverviewModel
     public let settings: SettingsModel
     public let autoMode: AutoModeModel
@@ -45,6 +47,8 @@ public final class ScreenModels {
         dockerSimulators = DockerSimulatorsModel(app: app, runner: runner)
         caches = CachesModel(app: app, processes: processes)
         claudeUsage = ClaudeUsageModel(app: app)
+        codexUsage = CodingToolUsageModel(tool: .codex, app: app)
+        cursorUsage = CodingToolUsageModel(tool: .cursor, app: app)
         settings = SettingsModel(app: app)
         let parts = CleanupParts(
             app: app, worktrees: worktrees, projects: projects, caches: caches, derivedData: derivedData,
@@ -81,5 +85,12 @@ public final class ScreenModels {
             let summary = overview.summary
             return (safe: summary.bytes(ReclaimSummary.alwaysSafe), total: summary.totalBytes)
         }
+    }
+
+    /// The sidebar items to leave out: the usage screen of each coding tool with none of its folders on this Mac. A look
+    /// at a few folders, nothing measured; the main window asks each time it opens.
+    public func sectionsWithoutData() -> Set<SidebarSection> {
+        let scanner = CodingToolUsageScanner(environment: app.environment)
+        return Set([codexUsage, cursorUsage].filter { !scanner.hasData($0.tool) }.map(\.section))
     }
 }

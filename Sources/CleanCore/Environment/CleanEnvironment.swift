@@ -13,6 +13,15 @@ public struct CleanEnvironment: Sendable {
     public var claudeDesktopDirectory: URL
     /// `~/.cursor/worktrees`.
     public var cursorWorktreesDirectory: URL
+    /// `$CODEX_HOME`, else `~/.codex`: Codex's own data (sessions, worktrees, temporary files). Read-only for Bonsai.
+    public var codexHomeDirectory: URL
+    /// `~/Library/Application Support/Codex`: the Codex app's data. Read-only for Bonsai.
+    public var codexAppDirectory: URL
+    /// `~/Library/Application Support/Cursor`: the Cursor app's data (its chat database, snapshots). Read-only for
+    /// Bonsai, apart from the Tool caches entries that name paths inside it.
+    public var cursorAppDirectory: URL
+    /// `~/.cursor`: Cursor's extensions, its agent's chats and projects, and its worktrees.
+    public var cursorHomeDirectory: URL
     /// `$BONSAI_SETTINGS_DIR`, else `~/Library/Application Support/Bonsai` (`launch` may pick the old
     /// `clean-claude` folder for one run; see `SettingsFolderMove`).
     public var settingsDirectory: URL
@@ -31,12 +40,21 @@ public struct CleanEnvironment: Sendable {
         settingsDirectory: URL,
         scanRootsOverride: [URL]? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
-        tools: ToolPaths
+        tools: ToolPaths,
+        codexHomeDirectory: URL? = nil,
+        codexAppDirectory: URL? = nil,
+        cursorAppDirectory: URL? = nil,
+        cursorHomeDirectory: URL? = nil
     ) {
+        let library = homeDirectory.appending(path: "Library/Application Support", directoryHint: .isDirectory)
         self.homeDirectory = homeDirectory
         self.claudeConfigDirectory = claudeConfigDirectory
         self.claudeDesktopDirectory = claudeDesktopDirectory
         self.cursorWorktreesDirectory = cursorWorktreesDirectory
+        self.codexHomeDirectory = codexHomeDirectory ?? homeDirectory.appending(path: ".codex", directoryHint: .isDirectory)
+        self.codexAppDirectory = codexAppDirectory ?? library.appending(path: "Codex", directoryHint: .isDirectory)
+        self.cursorAppDirectory = cursorAppDirectory ?? library.appending(path: "Cursor", directoryHint: .isDirectory)
+        self.cursorHomeDirectory = cursorHomeDirectory ?? homeDirectory.appending(path: ".cursor", directoryHint: .isDirectory)
         self.settingsDirectory = settingsDirectory
         self.scanRootsOverride = scanRootsOverride
         self.now = now
@@ -81,7 +99,8 @@ public struct CleanEnvironment: Sendable {
                 ?? library.appending(path: SettingsFolderMove.newName, directoryHint: .isDirectory),
             scanRootsOverride: (scanRoots?.isEmpty ?? true) ? nil : scanRoots,
             now: now,
-            tools: tools
+            tools: tools,
+            codexHomeDirectory: directory(variables["CODEX_HOME"])
         )
     }
 

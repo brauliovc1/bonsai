@@ -10,6 +10,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case derivedData
     case recentlyRemoved
     case claudeUsage
+    case codexUsage
+    case cursorUsage
 
     /// The sidebar's two groups.
     public enum Group: String, CaseIterable, Identifiable, Sendable {
@@ -34,7 +36,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     public var group: Group {
         switch self {
         case .overview, .worktrees, .projects, .caches, .dockerSimulators, .derivedData: .cleanUp
-        case .recentlyRemoved, .claudeUsage: .historyAndInfo
+        case .recentlyRemoved, .claudeUsage, .codexUsage, .cursorUsage: .historyAndInfo
         }
     }
 
@@ -48,6 +50,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .derivedData: "Xcode DerivedData"
         case .recentlyRemoved: "Recently removed"
         case .claudeUsage: "Claude usage"
+        case .codexUsage: "Codex usage"
+        case .cursorUsage: "Cursor usage"
         }
     }
 
@@ -62,6 +66,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .derivedData: "hammer"
         case .recentlyRemoved: "clock.arrow.circlepath"
         case .claudeUsage: "sparkles"
+        case .codexUsage: "terminal"
+        case .cursorUsage: "cursorarrow.rays"
         }
     }
 
@@ -74,7 +80,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .caches: [.toolCaches]
         case .dockerSimulators: [.docker, .simulators]
         case .derivedData: [.derivedData]
-        case .overview, .recentlyRemoved, .claudeUsage: []
+        case .overview, .recentlyRemoved, .claudeUsage, .codexUsage, .cursorUsage: []
         }
     }
 

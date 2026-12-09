@@ -171,6 +171,8 @@ bonsai caches               # package-manager caches
 | `bonsai docker` | Where Docker's space goes, and prune |
 | `bonsai simulators` | Simulator disk use, and delete unavailable ones |
 | `bonsai claude-usage` | Space taken by Claude's transcripts and versions (read-only) |
+| `bonsai codex-usage` | Space taken by Codex's temporary files, sessions, worktrees and app data (read-only) |
+| `bonsai cursor-usage` | Space taken by Cursor's chat database, snapshots, extensions and agent data (read-only) |
 | `bonsai auto` | What auto clean would do, with reasons |
 | `bonsai log` | Every cleanup Bonsai has done |
 | `bonsai settings` | The settings the app and the command share |

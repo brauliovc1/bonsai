@@ -12,6 +12,10 @@ struct EnvironmentAndSupportTests {
         #expect(environment.claudeConfigDirectory.path == "/Users/tester/.claude")
         #expect(environment.claudeDesktopDirectory.path == "/Users/tester/Library/Application Support/Claude")
         #expect(environment.cursorWorktreesDirectory.path == "/Users/tester/.cursor/worktrees")
+        #expect(environment.codexHomeDirectory.path == "/Users/tester/.codex")
+        #expect(environment.codexAppDirectory.path == "/Users/tester/Library/Application Support/Codex")
+        #expect(environment.cursorAppDirectory.path == "/Users/tester/Library/Application Support/Cursor")
+        #expect(environment.cursorHomeDirectory.path == "/Users/tester/.cursor")
         #expect(environment.settingsDirectory.path == "/Users/tester/Library/Application Support/Bonsai")
         #expect(environment.scanRootsOverride == nil)
     }
@@ -21,12 +25,15 @@ struct EnvironmentAndSupportTests {
             homeDirectory: home,
             variables: [
                 "CLAUDE_CONFIG_DIR": "/opt/claude-config",
+                "CODEX_HOME": "~/work/codex",
                 "BONSAI_SETTINGS_DIR": "~/tmp/settings",
                 "BONSAI_SCAN_ROOTS": "/a:~/b::/c/../d",
             ],
             tools: ToolPaths()
         )
         #expect(environment.claudeConfigDirectory.path == "/opt/claude-config")
+        #expect(environment.codexHomeDirectory.path == "/Users/tester/work/codex")
+        #expect(environment.codexAppDirectory.path == "/Users/tester/Library/Application Support/Codex", "CODEX_HOME moves only ~/.codex")
         #expect(environment.settingsDirectory.path == "/Users/tester/tmp/settings")
         #expect(environment.scanRootsOverride?.map(\.path) == ["/a", "/Users/tester/b", "/d"])
     }
@@ -34,10 +41,11 @@ struct EnvironmentAndSupportTests {
     @Test func emptyVariablesAreUnset() {
         let environment = CleanEnvironment.make(
             homeDirectory: home,
-            variables: ["CLAUDE_CONFIG_DIR": "", "BONSAI_SCAN_ROOTS": "::"],
+            variables: ["CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "BONSAI_SCAN_ROOTS": "::"],
             tools: ToolPaths()
         )
         #expect(environment.claudeConfigDirectory.path == "/Users/tester/.claude")
+        #expect(environment.codexHomeDirectory.path == "/Users/tester/.codex")
         #expect(environment.scanRootsOverride == nil)
     }
 
@@ -58,6 +66,8 @@ struct EnvironmentAndSupportTests {
         let environment = fixture.environment()
         for directory in [environment.homeDirectory, environment.claudeConfigDirectory,
                           environment.claudeDesktopDirectory, environment.cursorWorktreesDirectory,
+                          environment.codexHomeDirectory, environment.codexAppDirectory,
+                          environment.cursorAppDirectory, environment.cursorHomeDirectory,
                           environment.settingsDirectory] {
             #expect(CanonicalPath.isInside(directory, directory: fixture.url), "\(directory.path)")
         }
