@@ -83,7 +83,8 @@ struct AppSidebar: View {
 }
 
 /// One sidebar item: its icon in a fixed-width column so every title lines up, and what the screen can free as
-/// a trailing badge.
+/// a trailing badge. The Claude, Codex and Cursor usage screens show the tool's own app icon when it is installed
+/// (`InstalledAppIcon`), and their symbol otherwise.
 private struct SidebarRow: View {
     let section: SidebarSection
     let badge: String?
@@ -92,9 +93,17 @@ private struct SidebarRow: View {
         Label {
             Text(section.title)
         } icon: {
-            Image(systemName: section.systemImage)
-                .font(.system(size: 13))
-                .frame(width: 20, height: 18)
+            if let appIcon = InstalledAppIcon.icon(for: section) {
+                Image(nsImage: appIcon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 19, height: 19)
+                    .frame(width: 20, height: 18)
+            } else {
+                Image(systemName: section.systemImage)
+                    .font(.system(size: 13))
+                    .frame(width: 20, height: 18)
+            }
         }
         .badge(badge.map { Text($0).monospacedDigit() })
     }

@@ -71,6 +71,18 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The apps whose own icon the sidebar shows for this screen when one of them is installed, tried in order; the
+    /// symbol otherwise. Bonsai ships no other company's logo: the icon comes from the app on this Mac.
+    public var appBundleIdentifiers: [String] {
+        switch self {
+        case .claudeUsage: ["com.anthropic.claudefordesktop"]
+        // The ChatGPT app is the one that carries Codex.
+        case .codexUsage: ["com.openai.codex"]
+        case .cursorUsage: ["com.todesktop.230313mzl4w4u92"]
+        default: []
+        }
+    }
+
     /// The parts of the "can free" total this screen frees; its badge is their sum. None for the Overview (it
     /// shows the whole total) and the history and info screens.
     public var reclaimParts: [ReclaimSummary.Part] {
