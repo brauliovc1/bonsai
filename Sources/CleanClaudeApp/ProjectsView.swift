@@ -134,10 +134,16 @@ struct ProjectsView: View {
                 ProgressView(ProjectsFooter.progressText(model))
             }
         } else if model.allRows.isEmpty {
+            // No repo at all under the scan roots: the Overview offers the folders on this Mac that hold some.
+            let noRepos = model.app.scan?.repos.isEmpty ?? false
             EmptyState(
                 picture: .tidyTree, headline: "No project folders",
-                line: "No checkout under the scan roots has node_modules, build output or other folders that light "
-                    + "clean can delete."
+                line: noRepos
+                    ? "There are no git repos in the folders Bonsai scans."
+                    : "No checkout under the scan roots has node_modules, build output or other folders that light "
+                        + "clean can delete.",
+                actionTitle: noRepos ? "Find your code folders" : nil,
+                action: noRepos ? { navigation.show(.overview) } : nil
             )
         } else if model.rows.isEmpty {
             EmptyState(

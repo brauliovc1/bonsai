@@ -10,6 +10,7 @@ import SwiftUI
 /// Keyboard: Delete opens the removal confirmation, Space shows or hides the details, ⌘R scans again.
 struct WorktreesView: View {
     @Bindable var model: WorktreesModel
+    let navigation: NavigationModel
     @Environment(\.openSettings) private var openSettings
     /// False in a narrow window: the activity column goes first.
     @State private var showsActivity = true
@@ -170,7 +171,11 @@ struct WorktreesView: View {
                     NSApp.activate()
                 }
             } else if model.linkedRows.isEmpty {
-                EmptyState(picture: .tidyTree, headline: "No worktrees", line: noWorktreesLine)
+                EmptyState(
+                    picture: .tidyTree, headline: "No worktrees", line: noWorktreesLine,
+                    actionTitle: model.allRows.isEmpty ? "Find your code folders" : nil,
+                    action: model.allRows.isEmpty ? { navigation.show(.overview) } : nil
+                )
             } else if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                 ContentUnavailableView.search(text: model.searchText)
             } else {

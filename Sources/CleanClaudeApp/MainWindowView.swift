@@ -46,8 +46,12 @@ struct MainWindowView: View {
     @ViewBuilder
     private var detail: some View {
         switch navigation.section ?? .overview {
-        case .overview: OverviewView(model: models.overview, settings: models.settings, cleanAll: models.cleanAll)
-        case .worktrees: WorktreesView(model: models.worktrees)
+        case .overview:
+            OverviewView(
+                model: models.overview, settings: models.settings, cleanAll: models.cleanAll,
+                codeFolders: models.codeFolders
+            )
+        case .worktrees: WorktreesView(model: models.worktrees, navigation: models.navigation)
         case .projects: ProjectsView(model: models.projects, navigation: models.navigation)
         case .caches: CachesView(model: models.caches)
         case .dockerSimulators: DockerSimulatorsView(model: models.dockerSimulators)

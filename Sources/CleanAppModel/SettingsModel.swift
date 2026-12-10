@@ -91,6 +91,27 @@ public final class SettingsModel {
         return true
     }
 
+    /// Adds several folders at once, each kept or skipped as `addRoot` would (folders only, what `ScanRootRule` accepts,
+    /// none twice), then scans once. Returns how many were added.
+    @discardableResult
+    public func addRoots(_ urls: [URL]) async -> Int {
+        let home = app.environment.homeDirectory
+        let rule = ScanRootRule(home: home)
+        var known = Set(scanRoots.compactMap { rule.canonical(CleanEnvironment.expand($0, home: home))?.path })
+        var added: [String] = []
+        for url in urls {
+            let folder = url.standardizedFileURL
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue,
+                  case .success(let canonical) = rule.accept(folder), !known.contains(canonical.path) else { continue }
+            known.insert(canonical.path)
+            added.append(canonical.path)
+        }
+        guard !added.isEmpty, update({ $0.scanRoots += added }) else { return 0 }
+        await app.refresh()
+        return added.count
+    }
+
     /// Why a root in the list is skipped by scans, or nil when it is used.
     public func skippedReason(of root: String) -> String? {
         let path = CleanEnvironment.expand(root, home: app.environment.homeDirectory).path

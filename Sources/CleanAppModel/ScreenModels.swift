@@ -18,6 +18,7 @@ public final class ScreenModels {
     public let cursorUsage: CodingToolUsageModel
     public let overview: OverviewModel
     public let settings: SettingsModel
+    public let codeFolders: CodeFoldersModel
     public let autoMode: AutoModeModel
     public let autoScheduler: AutoModeScheduler
     public let launchAtLogin: LaunchAtLoginModel
@@ -50,6 +51,7 @@ public final class ScreenModels {
         codexUsage = CodingToolUsageModel(tool: .codex, app: app)
         cursorUsage = CodingToolUsageModel(tool: .cursor, app: app)
         settings = SettingsModel(app: app)
+        codeFolders = CodeFoldersModel(settings: settings)
         let parts = CleanupParts(
             app: app, worktrees: worktrees, projects: projects, caches: caches, derivedData: derivedData,
             dockerSimulators: dockerSimulators

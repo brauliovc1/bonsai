@@ -9,6 +9,7 @@ struct OverviewView: View {
     let model: OverviewModel
     let settings: SettingsModel
     let cleanAll: CleanAllModel
+    let codeFolders: CodeFoldersModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,7 +45,7 @@ struct OverviewView: View {
                 ProblemBanner(text: problem)
             }
             if needsFolders {
-                WelcomeCard(settings: settings)
+                WelcomeCard(codeFolders: codeFolders)
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 34) {
@@ -58,6 +59,9 @@ struct OverviewView: View {
                         heroText
                     }
                 }
+            }
+            if foundNoRepos {
+                NoReposCard(model: codeFolders)
             }
             if let space = model.space {
                 VStack(alignment: .leading, spacing: 10) {
@@ -79,6 +83,12 @@ struct OverviewView: View {
     /// A first run: a scan has happened and found no folder to look in (none saved and no ~/Documents/GitHub).
     private var needsFolders: Bool {
         model.app.problem == nil && model.app.lastScanAt != nil && !model.app.isScanning && model.app.roots.isEmpty
+    }
+
+    /// The scan looked in its folders and found no git repo there: the folders on this Mac that hold some are offered
+    /// under the tree, which still shows what the other categories can free.
+    private var foundNoRepos: Bool {
+        codeFolders.needsCodeFolders && !model.app.roots.isEmpty
     }
 
     // MARK: - Hero

@@ -110,7 +110,7 @@ Low on space? The notification can clean the always-safe things for you in the b
 
 That's it. You can eject the Bonsai disk in Finder's sidebar and delete the downloaded file.
 
-**Where it looks.** Bonsai looks for your code in `~/Documents/GitHub` until you choose other folders. If you don't have that folder, the window asks **Where do you keep your code?**: click one of the suggested folders or **Choose folder…**. You can change them anytime in **Settings… › General › Scan roots**. When macOS asks whether Bonsai may access your Documents folder, click **Allow**: Bonsai only looks, and deletes nothing until you ask it to.
+**Where it looks.** Bonsai looks for your code in `~/Documents/GitHub` until you choose other folders. If you don't have that folder, or it holds no git repos, Bonsai lists the folders on your Mac that do hold repos, each with how many, all ticked: keep the ones to scan (`github1` and `github2` both, say) and click **Scan**, or **Choose another folder…**. You can change them anytime in **Settings… › General › Scan roots**. When macOS asks whether Bonsai may access your Documents folder, click **Allow**: Bonsai only looks, and deletes nothing until you ask it to.
 
 **With Homebrew**, if you use it:
 
