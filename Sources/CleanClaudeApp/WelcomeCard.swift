@@ -2,23 +2,11 @@ import CleanAppModel
 import SwiftUI
 
 /// The first thing a new install shows on the Overview when there is no folder to scan: a young tree, what Bonsai
-/// needs, the usual code folders this Mac has as one-click choices, and "Choose folder…". Without it the Overview said
-/// "Nothing to clean", which was true only because nothing had been looked at.
+/// needs, and the folders on this Mac that hold git repos as a checklist, all ticked, with "Choose folder…" for any
+/// other (`CodeFoldersPicker`). Without it the Overview said "Nothing to clean", which was true only because nothing
+/// had been looked at.
 struct WelcomeCard: View {
-    let settings: SettingsModel
-    @State private var adding = false
-
-    /// Folders where developers usually keep their checkouts, those that exist here.
-    private var suggestions: [URL] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return ["Developer", "Documents/GitHub", "code", "Code", "Projects", "projects", "src", "repos", "dev", "workspace"]
-            .map { home.appending(path: $0, directoryHint: .isDirectory) }
-            .filter { FolderCheck.isRealDirectory($0) }
-            .reduce(into: [URL]()) { found, url in
-                // Code and code are the same folder on a case-insensitive disk.
-                if !found.contains(where: { $0.path.lowercased() == url.path.lowercased() }) { found.append(url) }
-            }
-    }
+    let codeFolders: CodeFoldersModel
 
     var body: some View {
         HStack(alignment: .center, spacing: 30) {
@@ -33,43 +21,12 @@ struct WelcomeCard: View {
                     .font(.title3)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
-                    Button {
-                        add(FolderPicker.chooseFolders())
-                    } label: {
-                        Label("Choose folder…", systemImage: "folder.badge.plus")
-                            .font(.headline)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                    }
-                    .prominentButton()
-                    .controlSize(.extraLarge)
-                    .keyboardShortcut(.defaultAction)
-                    ForEach(suggestions, id: \.self) { folder in
-                        Button("Add \(TildePathText.short(folder))") { add([folder]) }
-                            .glassButton()
-                            .controlSize(.extraLarge)
-                            .help(folder.path)
-                    }
-                    if adding {
-                        ProgressView().controlSize(.small)
-                    }
-                }
-                .padding(.top, 8)
-                .disabled(adding)
+                CodeFoldersPicker(model: codeFolders)
+                    .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 12)
-    }
-
-    private func add(_ folders: [URL]) {
-        guard !folders.isEmpty else { return }
-        adding = true
-        Task {
-            for folder in folders { _ = await settings.addRoot(folder) }
-            adding = false
-        }
     }
 }
 
