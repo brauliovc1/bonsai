@@ -15,6 +15,10 @@ public final class ScreenModels {
     public let caches: CachesModel
     public let claudeUsage: ClaudeUsageModel
     public let codexUsage: CodingToolUsageModel
+    /// The old temporary folders on the Codex usage screen.
+    public let codexTemp: CodexTempModel
+    /// The unnamed volumes on the Docker & Simulators screen.
+    public let dockerVolumes: DockerVolumesModel
     public let cursorUsage: CodingToolUsageModel
     public let overview: OverviewModel
     public let settings: SettingsModel
@@ -48,7 +52,11 @@ public final class ScreenModels {
         dockerSimulators = DockerSimulatorsModel(app: app, runner: runner)
         caches = CachesModel(app: app, processes: processes)
         claudeUsage = ClaudeUsageModel(app: app)
-        codexUsage = CodingToolUsageModel(tool: .codex, app: app)
+        let codexUsage = CodingToolUsageModel(tool: .codex, app: app)
+        self.codexUsage = codexUsage
+        codexTemp = CodexTempModel(app: app)
+        codexTemp.onMoved = { await codexUsage.refresh() }
+        dockerVolumes = DockerVolumesModel(app: app, runner: runner)
         cursorUsage = CodingToolUsageModel(tool: .cursor, app: app)
         settings = SettingsModel(app: app)
         codeFolders = CodeFoldersModel(settings: settings)
@@ -85,7 +93,7 @@ public final class ScreenModels {
         menuBar.lowSpaceSizes = { [overview = self.overview] in
             await overview.loadIfNeeded()
             let summary = overview.summary
-            return (safe: summary.bytes(ReclaimSummary.alwaysSafe), total: summary.totalBytes)
+            return (safe: summary.bytes(ReclaimSummary.alwaysSafe), total: summary.totalBytes, upTo: summary.upToBytes)
         }
     }
 

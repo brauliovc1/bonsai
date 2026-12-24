@@ -3,7 +3,7 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// The Settings window: General and Auto mode.
+/// The Settings window: General and Auto clean.
 struct SettingsView: View {
     @Bindable var model: SettingsModel
     let autoMode: AutoModeModel
@@ -15,7 +15,7 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsModel.Tab.general)
             AutoModeSettingsView(model: autoMode, launchAtLogin: launchAtLogin)
-                .tabItem { Label("Auto mode", systemImage: "clock.badge.checkmark") }
+                .tabItem { Label("Auto clean", systemImage: "clock.badge.checkmark") }
                 .tag(SettingsModel.Tab.autoMode)
         }
         .frame(width: 540)
@@ -55,8 +55,8 @@ struct GeneralSettingsView: View {
                     Text("\(model.idleThresholdDays) days")
                         .monospacedDigit()
                 }
-                Text("A worktree counts as idle after this many days without activity. It sets the statuses "
-                    + "(auto-ready needs this many idle days) and is used by auto mode.")
+                Text("A project or worktree counts as idle after this many days without activity. Project folders lists "
+                    + "idle projects, and auto clean only cleans those.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

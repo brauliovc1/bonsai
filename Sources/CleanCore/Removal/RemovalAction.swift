@@ -13,11 +13,15 @@ public enum RemovalAction: String, Sendable, Codable, Hashable {
     case derivedDataDelete
     /// `docker system prune -f`; the command is in `notes`.
     case dockerPrune
+    /// Unnamed volumes a person picked, deleted with `docker volume rm`; how many and the first names in `notes`.
+    case dockerVolumesDelete
     /// `xcrun simctl delete unavailable`; the command is in `notes`.
     case simulatorsDeleteUnavailable
     /// One tool-cache entry cleaned (PLAN §4.6): `repoPath` is the catalog entry id (`npm`), `path` its folder,
     /// what was removed in `notes`. Not restorable.
     case cacheClean
+    /// One old folder of `$CODEX_HOME/tmp` moved to the Trash (it can be put back from there).
+    case codexTempTrash
 
     /// A worktree removal of either kind: restorable from its branch or commit.
     public var isWorktreeRemoval: Bool {

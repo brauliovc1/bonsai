@@ -20,13 +20,18 @@ struct ScanCommand: AsyncParsableCommand {
     @Flag(help: "Also find each worktree's light-clean folders and show their total size in a DEPS column (slow).")
     var deps = false
 
-    @Option(help: ArgumentHelp("Only show worktrees with this status.", valueName: "auto-ready|safe|blocked"))
+    @Option(help: ArgumentHelp("Only show worktrees with this status.", valueName: "ready|safe|blocked"))
     var status: StatusFilter?
 
     enum StatusFilter: String, ExpressibleByArgument, CaseIterable {
-        case autoReady = "auto-ready"
+        case ready
         case safe
         case blocked
+
+        /// "auto-ready" is what `ready` was called before 0.1.6; scripts may still say it.
+        init?(argument: String) {
+            self.init(rawValue: argument == "auto-ready" ? "ready" : argument)
+        }
     }
 
     func run() async throws {

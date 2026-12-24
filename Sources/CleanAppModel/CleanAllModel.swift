@@ -5,9 +5,10 @@ import Observation
 /// One review for everything Bonsai can free (the Overview's "Review and clean", the menu window's "Prune…", the
 /// low-space notification's "Review"), and the notification's Clean of the always-safe set.
 ///
-/// The sheet opens on a fresh look at every item the Overview's total counts (`CleanAllReview`), all ticked. One confirm
+/// The sheet opens on a fresh look at every item the Overview's total counts (`CleanAllReview`), ticked except worktrees
+/// you may still be using. One confirm
 /// runs every ticked group through its own screen's path (`CleanupParts`), one after another, holding the app's cleanup
-/// guard and `cleanup.lock` for the whole run, so auto mode, the CLI and a second instance can't overlap it. The run can
+/// guard and `cleanup.lock` for the whole run, so auto clean, the CLI and a second instance can't overlap it. The run can
 /// be stopped between items; the result lists each group's own report, the space freed and the disk before and after.
 /// Never "Remove anyway": worktrees with local work aren't among what the total counts.
 @MainActor

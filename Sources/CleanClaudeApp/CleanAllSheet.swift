@@ -2,7 +2,8 @@ import CleanAppModel
 import SwiftUI
 
 /// The one review: everything the Overview's total counts, looked at again, in a group per part (largest first) with
-/// each group's size and why it is safe, every item ticked. A group can be unticked, or opened to untick single items.
+/// each group's size and why it is safe. Every item is ticked except worktrees you may still be using. A group can be
+/// ticked or unticked, or opened to change single items.
 /// One confirm runs them all; the groups tick off as they finish, and Stop leaves the rest alone after the item in
 /// progress. The result is the pruning moment: the freed total counting up, the disk before and after, and each group's
 /// own result with what was left alone and why.
@@ -61,7 +62,11 @@ struct CleanAllSheet: View {
     private func subtitle(_ review: CleanAllReview) -> String {
         if model.isRunning { return "Each item is checked again right before it goes. Stop leaves the rest alone." }
         if review.groups.isEmpty { return "Everything Bonsai counted changed since it looked. Nothing can go right now." }
-        return "Everything here passed Bonsai's safety checks. Untick anything you want to keep."
+        let start = "Everything here passed Bonsai's safety checks. Untick anything you want to keep."
+        let count = review.startedUntickedCount
+        guard count > 0 else { return start }
+        return start + (count == 1 ? " 1 worktree isn't ticked because you may still be using it."
+            : " \(count) worktrees aren't ticked because you may still be using them.")
     }
 
     private func title(_ review: CleanAllReview) -> String {
@@ -75,7 +80,7 @@ struct CleanAllSheet: View {
         if review.includedCount > 0 {
             VStack(alignment: .leading, spacing: 4) {
                 if let line = outcomeLine(review) {
-                    Text(line).font(.title3)
+                    Text(line).font(.title3).fixedSize(horizontal: false, vertical: true)
                 }
                 Text("Sizes are estimates\(review.hasUnknownSizes ? " (some unknown)" : ""); freed space is measured "
                     + "afterwards. Worktrees can be restored from Recently removed, and the rest comes back when your tools "
@@ -87,11 +92,14 @@ struct CleanAllSheet: View {
         }
     }
 
-    /// "Takes Macintosh HD from 62.4 GB to about 85.6 GB free."
+    /// "Takes Macintosh HD from 62.4 GB to about 85.6 GB free. Docker may free up to 12.7 GB more."
     private func outcomeLine(_ review: CleanAllReview) -> String? {
         guard let free = model.app.disk.freeBytes else { return nil }
         let disk = model.app.disk.volumeName ?? "the disk"
+        let docker = review.includedUpToBytes > 0 ? "Docker may free up to \(DisplayText.bytes(review.includedUpToBytes))" : nil
+        guard review.includedBytes > 0 else { return docker.map { $0 + "." } }
         return "Takes \(disk) from \(DisplayText.bytes(free)) to about \(DisplayText.bytes(free + review.includedBytes)) free."
+            + (docker.map { " \($0) more." } ?? "")
     }
 
     private func buttons(_ review: CleanAllReview) -> some View {
@@ -245,7 +253,7 @@ private struct GroupCard: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(Palette.secondaryText)
                 .accessibilityLabel(isExpanded ? "Hide the items of \(group.title)" : "Show the items of \(group.title)")
-                .help(isExpanded ? "Hide the items" : "Show the items, to untick single ones")
+                .help(isExpanded ? "Hide the items" : "Show the items, to tick or untick single ones")
             }
         }
     }
@@ -268,7 +276,7 @@ private struct GroupCard: View {
     private var ticksText: String {
         let all = group.cleanable.count
         let ticked = review.included(in: group.part).count
-        return "\(ticked) of \(all) ticked, \(DisplayText.bytes(review.includedBytes(in: group.part)))"
+        return "\(ticked) of \(all) ticked, \(review.includedText(in: group.part))"
     }
 
     @ViewBuilder
@@ -286,7 +294,7 @@ private struct GroupCard: View {
         } else if model.isRunning, review.ticks(group.part) != .none {
             Text("Waiting").font(.callout).foregroundStyle(Palette.secondaryText)
         } else if !group.cleanable.isEmpty {
-            Text(DisplayText.bytes(review.includedBytes(in: group.part)))
+            Text(review.includedText(in: group.part))
                 .font(BonsaiFont.listNumber)
                 .monospacedDigit()
                 .foregroundStyle(review.ticks(group.part) == .none ? Palette.secondaryText : Color.primary)

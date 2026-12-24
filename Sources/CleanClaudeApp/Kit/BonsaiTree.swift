@@ -15,7 +15,11 @@ struct BonsaiTree: View {
     struct Pad: Equatable, Identifiable {
         let category: OverviewCategory
         let bytes: Int64
+        /// Docker is in it: the size is the most that can go.
+        var isUpTo = false
         var id: OverviewCategory { category }
+        /// "8.5 GB", "Up to 12.7 GB".
+        var sizeText: String { (isUpTo ? "Up to " : "") + DisplayText.bytes(bytes) }
     }
 
     let pads: [Pad]
@@ -106,7 +110,7 @@ struct BonsaiTree: View {
             if PadShape(seed: Self.branch(pad.category)).path(in: Self.padBox(anchor: anchor, radius: radius)).contains(point) {
                 return pad.category
             }
-            if showsTags, pad.bytes > 0, Self.tagFrame(anchor: anchor, radius: radius).contains(point) {
+            if showsTags, pad.bytes > 0, Self.tagFrame(pad, radius: radius).contains(point) {
                 return pad.category
             }
         }
@@ -124,7 +128,7 @@ struct BonsaiTree: View {
             let anchor = Self.anchor(pad.category)
             let box = Self.padBox(anchor: anchor, radius: radius)
             let above = anchor.y >= 180
-            let top = showsTags && pad.bytes > 0 ? Self.tagFrame(anchor: anchor, radius: radius).minY : box.minY
+            let top = showsTags && pad.bytes > 0 ? Self.tagFrame(pad, radius: radius).minY : box.minY
             let y = (above ? top - 6 : box.maxY + box.height * 0.09 + 8) * scale
             let half = PadTooltip.width / 2
             let x = min(max(anchor.x * scale, half - 12), Self.design.width * scale - half + 12)
@@ -143,7 +147,7 @@ struct BonsaiTree: View {
     private var accessibilityValue: String {
         let growing = pads.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
         guard !growing.isEmpty else { return "Every pad is neatly pruned" }
-        return growing.map { "\($0.category.title) \(DisplayText.bytes($0.bytes))" }.joined(separator: ", ")
+        return growing.map { "\($0.category.title) \($0.sizeText.lowercasedFirst)" }.joined(separator: ", ")
     }
 
     /// What the pads' sizes are measured against: the largest, at least 4 GB.
@@ -164,10 +168,11 @@ struct BonsaiTree: View {
         return CGPoint(x: anchor.x + (left ? -radius * 0.45 : radius * 0.45), y: anchor.y - radius * 0.72 - 14)
     }
 
-    /// The tag's area for the pointer: a tag draws about 90 x 26 points.
-    static func tagFrame(anchor: CGPoint, radius: Double) -> CGRect {
-        let center = tagCenter(anchor: anchor, radius: radius)
-        return CGRect(x: center.x - 48, y: center.y - 14, width: 96, height: 28)
+    /// The tag's area for the pointer: a tag draws about 90 x 26 points, 40 wider with "Up to".
+    static func tagFrame(_ pad: Pad, radius: Double) -> CGRect {
+        let center = tagCenter(anchor: anchor(pad.category), radius: radius)
+        let half: CGFloat = pad.isUpTo ? 68 : 48
+        return CGRect(x: center.x - half, y: center.y - 14, width: half * 2, height: 28)
     }
 
     /// A pad's radius: 26 to 54 points with the square root of its share of the largest (at least 4 GB, so a tree
@@ -197,7 +202,7 @@ struct BonsaiTree: View {
     /// The pads for a summary, in branch order.
     static func pads(_ summary: ReclaimSummary) -> [Pad] {
         OverviewCategory.allCases
-            .map { Pad(category: $0, bytes: summary.bytes($0.parts)) }
+            .map { Pad(category: $0, bytes: summary.bytes($0.parts), isUpTo: summary.bytes($0.parts.filter(\.isUpperBound)) > 0) }
             .sorted { branch($0.category) < branch($1.category) }
     }
 }
@@ -232,7 +237,7 @@ private struct PadLayer: View, Animatable {
             .frame(width: BonsaiTree.design.width, height: BonsaiTree.design.height)
             .allowsHitTesting(false)
             if showsTag {
-                PadTag(systemImage: pad.category.systemImage, text: DisplayText.bytes(pad.bytes), lit: lit)
+                PadTag(systemImage: pad.category.systemImage, text: pad.sizeText, lit: lit)
                     .position(BonsaiTree.tagCenter(anchor: anchor, radius: radius))
             }
             if let fall {
@@ -292,7 +297,7 @@ private struct PadTooltip: View {
                 Text(pad.category.title)
                     .font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 14)
-                Text(pad.bytes > 0 ? DisplayText.bytes(pad.bytes) : "Nothing to free")
+                Text(pad.bytes > 0 ? pad.sizeText : "Nothing to free")
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(pad.bytes > 0 ? Palette.jadeText : .secondary)

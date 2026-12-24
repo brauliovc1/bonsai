@@ -23,7 +23,7 @@ extension CachesModel {
         return CachesConfirmation(items: items)
     }
 
-    /// A scan made now, and every entry it finds ready: what auto mode and the low-space notification's Clean take.
+    /// A scan made now, and every entry it finds ready: what auto clean and the low-space notification's Clean take.
     func prepareCleanOfEverythingReady() async -> CachesConfirmation {
         let fresh = await scanner.scan()
         show(fresh)

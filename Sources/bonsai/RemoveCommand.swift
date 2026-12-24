@@ -73,7 +73,6 @@ struct RemoveCommand: AsyncParsableCommand {
         do {
             let result = try await remover.remove(
                 worktree,
-                mode: .manual,
                 estimatedBytes: assessment.estimatedBytes,
                 knownWorktrees: known
             )

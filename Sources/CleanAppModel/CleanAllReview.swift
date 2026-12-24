@@ -3,9 +3,9 @@ import Foundation
 
 /// The one review (the Overview's "Review and clean", the menu window's "Prune…", the low-space notification's
 /// "Review"): a group for each part of the one total with something to free, largest first, each holding what a fresh
-/// look at the items the total counted still finds, with every item that can go ticked. So the picks it opens with are
-/// what the Overview counts, less what changed since. Items the fresh look leaves alone are listed with why and are
-/// never ticked.
+/// look at the items the total counted still finds. Every item that can go starts ticked, except a worktree you may still
+/// be using (`Item.startsTicked`): used in the last `recentDays`, or Bonsai can't tell. Items the fresh look leaves alone
+/// are listed with why and are never ticked.
 ///
 /// Each group carries what its own screen's sheet would confirm (`Payload`), so running it goes through that screen's
 /// path and its check right before each delete; unticking only leaves items out of it.
@@ -33,9 +33,15 @@ public struct CleanAllReview: Sendable {
         public let notes: [String]
         /// Why it is left alone; nil when it can go.
         public let leftAlone: String?
+        /// False for a worktree you may still be using: it can go, but only if you tick it (its notes say why).
+        public var startsTicked = true
 
         public var canGo: Bool { leftAlone == nil }
     }
+
+    /// A worktree used in this many days starts unticked: it passes every check when its work is pushed, which says
+    /// nothing about whether you are done with it.
+    public static let recentDays = Settings.idleThresholdRange.lowerBound
 
     public struct Group: Identifiable, Sendable {
         public let part: ReclaimSummary.Part
@@ -57,11 +63,14 @@ public struct CleanAllReview: Sendable {
     }
 
     public let groups: [Group]
-    /// Items unticked by the person, as "<part>/<item id>".
-    public private(set) var unticked: Set<String> = []
+    /// Items not ticked, as "<part>/<item id>": the ones that start that way, then as the person changes them.
+    public private(set) var unticked: Set<String>
 
     init(groups: [Group]) {
         self.groups = groups
+        unticked = Set(groups.flatMap { group in
+            group.cleanable.filter { !$0.startsTicked }.map { Self.key(group.part, $0.id) }
+        })
     }
 
     // MARK: - Picks
@@ -99,19 +108,36 @@ public struct CleanAllReview: Sendable {
         included(in: part).compactMap(\.bytes).reduce(0, +)
     }
 
-    /// What the ticked items add up to: the estimate the confirm button shows.
-    public var includedBytes: Int64 { groups.map { includedBytes(in: $0.part) }.reduce(0, +) }
+    /// What the ticked items of a group add up to, as text: "4.6 GB", "Up to 12.7 GB" for Docker.
+    public func includedText(in part: ReclaimSummary.Part) -> String {
+        let bytes = includedBytes(in: part)
+        return (part.isUpperBound && bytes > 0 ? "Up to " : "") + DisplayText.bytes(bytes)
+    }
+
+    /// What the ticked items add up to, without Docker's upper bound: the estimate the confirm button shows.
+    public var includedBytes: Int64 {
+        groups.filter { !$0.part.isUpperBound }.map { includedBytes(in: $0.part) }.reduce(0, +)
+    }
+    /// What the ticked Docker prune could free at most, on top of that.
+    public var includedUpToBytes: Int64 {
+        groups.filter(\.part.isUpperBound).map { includedBytes(in: $0.part) }.reduce(0, +)
+    }
     public var includedCount: Int { groups.map { included(in: $0.part).count }.reduce(0, +) }
     /// Every item that could go, ticked or not, added up: the total the review opened with.
     public var cleanableBytes: Int64 { groups.flatMap(\.cleanable).compactMap(\.bytes).reduce(0, +) }
+    /// How many worktrees that can go started unticked because you may still be using them.
+    public var startedUntickedCount: Int { groups.flatMap(\.cleanable).filter { !$0.startsTicked }.count }
     public var hasUnknownSizes: Bool {
         groups.contains { group in included(in: group.part).contains { $0.bytes == nil } }
     }
     /// The groups with something ticked, in order: the ones a confirm runs.
     public var groupsToRun: [Group] { groups.filter { !included(in: $0.part).isEmpty } }
 
-    /// "Prune 23.2 GB".
-    public var confirmTitle: String { "Prune \(DisplayText.bytes(includedBytes))" }
+    /// "Prune 23.2 GB"; "Prune up to 12.7 GB" when Docker is all that is ticked.
+    public var confirmTitle: String {
+        includedBytes == 0 && includedUpToBytes > 0
+            ? "Prune up to \(DisplayText.bytes(includedUpToBytes))" : "Prune \(DisplayText.bytes(includedBytes))"
+    }
 
     /// The group's confirmation with only its ticked items: what its screen's path is given. nil when none is ticked.
     func runnable(_ part: ReclaimSummary.Part) -> Payload? {
@@ -181,13 +207,15 @@ extension CleanAllReview.Group {
     }
 
     private static func item(_ item: RemovalConfirmation.Item) -> CleanAllReview.Item {
-        // What only auto mode waits for (idle long enough) says nothing about a removal you pick yourself.
+        // How long ago it was used is said once, by the line that explains why it starts unticked.
+        let unticked = item.isAllowed ? whyUnticked(item.assessment) : nil
         var notes = item.notes.filter { note in
             switch note {
-            case .recentlyActive, .idleUnknown: false
+            case .recentlyActive, .idleUnknown, .inUseUnknown: false
             default: true
             }
         }.map(WorktreeStatusText.sentence(for:))
+        if let unticked { notes.insert(unticked, at: 0) }
         if let claude = item.claudeWarning { notes.append(claude) }
         if !item.ignoredUserFiles.isEmpty {
             let files = item.ignoredUserFiles
@@ -200,8 +228,22 @@ extension CleanAllReview.Group {
             detail: "\(item.repoName) · \(item.branchText)",
             bytes: item.estimatedBytes,
             notes: notes,
-            leftAlone: item.isAllowed ? nil : item.blockers.map(WorktreeStatusText.sentence(for:)).joined(separator: " ")
+            leftAlone: item.isAllowed ? nil : item.blockers.map(WorktreeStatusText.sentence(for:)).joined(separator: " "),
+            startsTicked: unticked == nil
         )
+    }
+
+    /// Why a worktree that can go starts unticked: Bonsai can't tell whether an app works inside it, or when you last
+    /// used it, or that was in the last `recentDays`. nil: it starts ticked.
+    private static func whyUnticked(_ assessment: WorktreeAssessment) -> String? {
+        if assessment.safety.notes.contains(.inUseUnknown) {
+            return "Not ticked: Bonsai couldn't check whether an app works inside it."
+        }
+        guard let days = assessment.idle.idleDays else {
+            return "Not ticked: Bonsai couldn't tell when you last used it."
+        }
+        guard days < CleanAllReview.recentDays else { return nil }
+        return "Not ticked: you used it \(DisplayText.daysAgo(days).lowercased())."
     }
 
     private static func item(_ item: ProjectsConfirmation.Item) -> CleanAllReview.Item {
@@ -255,5 +297,5 @@ extension ReclaimSummary.Part {
 
 extension String {
     /// "Stopped containers" → "stopped containers".
-    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+    public var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

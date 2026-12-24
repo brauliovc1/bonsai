@@ -1,15 +1,14 @@
 import Foundation
 
-/// The Overview's auto clean row (PLAN §8.3): "Auto clean is off · Removes finished worktrees once a day… ·
-/// Turn on…", "Auto clean is on, next run tonight", "Auto clean is report-only until 15 Nov". It covers worktree auto
-/// mode and the always-safe categories together: one daily run.
+/// The Overview's auto clean row (PLAN §8.3): "Auto clean is off · Can clean caches and build folders once a day… ·
+/// Turn on…", "Auto clean is on, next run tonight", "Auto clean is report-only until 15 Nov".
 public struct AutoCleanLine: Equatable, Sendable {
     public let title: String
     public let detail: String
-    /// Opens the Settings window's auto mode tab.
+    /// Opens the Settings window's auto clean tab.
     public let buttonTitle: String
     public let isRunning: Bool
-    /// Auto mode is on (its icon is jade, not grey).
+    /// Auto clean is on (its icon is jade, not grey).
     public let isOn: Bool
 
     @MainActor
@@ -19,18 +18,17 @@ public struct AutoCleanLine: Equatable, Sendable {
         isOn = autoMode.isAnyEnabled
         guard autoMode.isAnyEnabled else {
             title = "Auto clean is off"
-            detail = "Removes finished worktrees once a day, and can clean caches and build folders too."
+            detail = "Once a day, it can clean tool caches, old build data and dependency folders of idle projects."
             buttonTitle = "Turn on…"
             return
         }
         buttonTitle = "Settings…"
         let last = autoMode.isRunning ? "Running now…" : autoMode.lastRunText
-        // Only worktrees on: the row as it always read. With a category on, it says what the run covers.
-        let covers = autoMode.settings.autoCleanSince.enabled.isEmpty ? "" : "Covers \(autoMode.coveredText). "
+        let covers = "Covers \(autoMode.coveredText). "
         if autoMode.everythingOnIsReportOnly {
             let until = autoMode.lastTrialEnd.map { " until \(Self.day($0))" } ?? ""
             title = "Auto clean is report-only\(until)"
-            detail = covers + "It lists what it would \(autoMode.isEnabled ? "remove" : "clean") and deletes nothing yet. \(last)"
+            detail = covers + "It lists what it would clean and deletes nothing yet. \(last)"
         } else {
             title = "Auto clean is on, next run \(Self.nextRun(autoMode.nextRun, now: now))"
             detail = covers + last

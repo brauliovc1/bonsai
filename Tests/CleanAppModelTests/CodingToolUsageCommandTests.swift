@@ -52,7 +52,7 @@ struct CodingToolUsageCommandTests {
 
         let text = String(decoding: try await run(["cursor-usage"], home: home).stdout, as: UTF8.self)
 
-        #expect(text.hasPrefix("Cursor data: 72.0 KB in total. Bonsai only reads these folders.\n"), "\(text)")
+        #expect(text.hasPrefix("Cursor data: 72.0 KB in total. This only reads the folders.\n"), "\(text)")
         #expect(text.contains("Chat database  chats and agent state"))
         #expect(text.contains("Extensions     1 extension"))
         #expect(text.contains("~/Library/Application Support/Cursor/User/globalStorage/state.vscdb  (Chat database)"))

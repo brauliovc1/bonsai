@@ -113,7 +113,7 @@ struct OverviewView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             } else {
-                Text(DisplayText.bytes(model.summary.totalBytes))
+                Text(model.summary.totalText)
                     .font(BonsaiFont.hero)
                     .monospacedDigit()
                     .foregroundStyle(Palette.jadeText)
@@ -136,7 +136,8 @@ struct OverviewView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.app.isCleaningUp)
                     .help(model.app.isCleaningUp ? model.app.busySentence
-                        : "Everything Bonsai can free in one list, all ticked. You confirm before anything is deleted.")
+                        : "Everything Bonsai can free in one list. Worktrees you used this week start unticked, and you "
+                            + "confirm before anything is deleted.")
                     Text(cards.count == 1 ? "One list, you confirm first" : "All \(cards.count) in one list, you confirm first")
                         .font(.callout)
                         .foregroundStyle(Palette.secondaryText)
@@ -170,6 +171,12 @@ struct OverviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .help(SizeText.estimateHelp)
                 }
+                if let upTo = model.summary.upToText {
+                    Text(upTo)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help("Docker only says the most it could free. It often frees less, so it isn't in the total.")
+                }
                 Label("Every item passed Bonsai's safety checks", systemImage: "checkmark.shield")
                     .font(.callout)
                     .foregroundStyle(Palette.secondaryText)
@@ -188,8 +195,10 @@ struct OverviewView: View {
     // MARK: - Bar and legend
 
     private var segments: [SpaceBreakdownBar.Segment] {
-        model.cards.enumerated().map { index, card in
-            .init(id: card.category.rawValue, bytes: card.bytes, color: Palette.moss(index))
+        // Docker's upper bound isn't in the bar's total, so it isn't drawn either.
+        model.cards.enumerated().compactMap { index, card in
+            let bytes = card.bytes - card.upToBytes
+            return bytes > 0 ? .init(id: card.category.rawValue, bytes: bytes, color: Palette.moss(index)) : nil
         }
     }
 

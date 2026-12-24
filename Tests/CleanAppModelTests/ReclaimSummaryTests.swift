@@ -113,6 +113,26 @@ struct ReclaimSummaryTests {
         #expect(ReclaimSummary.names([.docker, .derivedData, .simulators]) == "Docker, Xcode DerivedData or Simulators")
     }
 
+    /// One prune was listed as 12.7 GB and freed 0.1: Docker's number is said as "up to" everywhere and never added to
+    /// the total.
+    @Test func dockersNumberIsAnUpperBoundOutsideTheTotal() {
+        let gib: Int64 = 1024 * 1024 * 1024
+        let docker = ReclaimSummary.State.measured(bytes: 12 * gib, count: 0)
+        let both = ReclaimSummary([.worktrees: .measured(bytes: 3 * gib, count: 2), .docker: docker,
+                                   .simulators: .measured(bytes: gib, count: 1)])
+        #expect(both.totalBytes == 4 * gib && both.upToBytes == 12 * gib)
+        #expect(both.totalText == "4.0 GB" && both.upToText == "Docker may free up to 12.0 GB more.")
+        #expect(both.partsHelp.contains("Docker: up to 12.0 GB"))
+        #expect(SidebarSection.dockerSimulators.badge(in: both) == "≤ 13.0 GB")
+        #expect(both.sizeText([.docker, .simulators]) == "Up to 13.0 GB")
+        #expect(SidebarSection.worktrees.badge(in: both) == "3.0 GB")
+
+        let only = ReclaimSummary([.docker: docker])
+        #expect(only.totalBytes == 0 && only.hasSomethingToFree)
+        #expect(only.totalText == "Up to 12.0 GB" && only.upToText == nil, "said once")
+        #expect(!ReclaimSummary([:]).hasSomethingToFree && ReclaimSummary([:]).upToText == nil)
+    }
+
     /// The menu window's number is the Overview's: the same summary, from the same models.
     @Test func theMenuAndTheOverviewShowTheSameTotal() async throws {
         let world = try await makeWorld()

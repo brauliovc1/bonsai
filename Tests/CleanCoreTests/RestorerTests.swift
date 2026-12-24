@@ -7,7 +7,7 @@ import Testing
 struct RestorerTests {
     private func removeLogged(_ path: URL, _ world: SafetyWorld) async throws -> RemovalLogEntry {
         let remover = Remover(git: world.fixture.git, settings: Settings(), environment: world.fixture.environment())
-        return try await remover.remove(try await world.worktree(path), mode: .manual, estimatedBytes: nil).entry
+        return try await remover.remove(try await world.worktree(path), estimatedBytes: nil).entry
     }
 
     private func restorer(_ world: SafetyWorld) -> Restorer {

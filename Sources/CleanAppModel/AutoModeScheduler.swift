@@ -1,7 +1,7 @@
 import CleanCore
 import Foundation
 
-/// Asks auto mode to check every hour (NSBackgroundActivityScheduler), at launch, and a few minutes after the
+/// Asks auto clean to check every hour (NSBackgroundActivityScheduler), at launch, and a few minutes after the
 /// Mac wakes. The checks decide (`AutoSchedule.shouldRun`: at least 24 h since the last run); this only asks.
 /// Nothing runs while the app isn't running.
 @MainActor

@@ -4,7 +4,7 @@ import CleanCore
 /// `SafetyReason` and the CLI keep their own words; these live only in the app. Pure functions: exhaustive
 /// switches, so a new `WorktreeStatus` or `SafetyReason` case doesn't compile until it has words here.
 ///
-/// The chip of a row: green when it can be removed ("Ready · auto clean", "Ready to remove"), or the words of
+/// The chip of a row: green when it can be removed ("Ready to remove"), or the words of
 /// the reason that stops it. A removable worktree whose note needs your attention (ignored files that would be
 /// deleted with it) shows that note's orange words instead of green. "Needs attention" = every worktree with an
 /// orange reason, also when its chip shows another one first ("Locked" with unsaved changes); those orange reasons
@@ -14,7 +14,7 @@ public enum WorktreeStatusText {
     public static func chip(for assessment: WorktreeAssessment) -> StatusWords {
         switch assessment.status {
         case .autoReady:
-            return attentionNote(in: assessment) ?? StatusWords("Ready · auto clean", .green, symbol: "checkmark.circle.fill")
+            return attentionNote(in: assessment) ?? StatusWords("Ready to remove", .green, symbol: "checkmark.circle.fill")
         case .safe:
             return attentionNote(in: assessment) ?? StatusWords("Ready to remove", .green, symbol: "checkmark.circle")
         case .blocked(let reason):
@@ -70,7 +70,7 @@ public enum WorktreeStatusText {
             StatusWords("Contains other repos", .orange, symbol: "folder.badge.questionmark")
         case .nestedClones:
             // Clones with no local work are a note in both modes (§4.1): grey, so a SwiftPM worktree with its
-            // .build/checkouts isn't put under "Needs attention" (or an auto-ready one colored orange).
+            // .build/checkouts isn't put under "Needs attention" (or a ready one colored orange).
             StatusWords("Contains other repos", .grey, symbol: "folder")
         case .nestedUnreadable(let repos):
             StatusWords("Couldn't read \(repos.count) \(repos.count == 1 ? "repo" : "repos") inside", .orange,

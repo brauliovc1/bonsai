@@ -41,9 +41,9 @@ struct CleanAllModelTests {
         return World(demo: demo, toolchain: toolchain, notifier: notifier, models: models, derivedData: root)
     }
 
-    /// The guardrail: the review opens with exactly what the Overview's total counts, every item ticked, largest group
-    /// first; nothing a removal by hand refuses (local work) is in it.
-    @Test func theReviewOpensWithWhatTheTotalCountsAllTicked() async throws {
+    /// The guardrail: the review opens with exactly what the Overview's total counts, largest group first, every item
+    /// ticked but `cobalt-web`, used 5 days ago; nothing a removal by hand refuses (local work) is in it.
+    @Test func theReviewOpensWithWhatTheTotalCounts() async throws {
         let world = try await makeWorld()
         defer { world.remove() }
         let summary = world.models.overview.summary
@@ -53,32 +53,71 @@ struct CleanAllModelTests {
         #expect(world.cleanAll.isShowingSheet && !world.cleanAll.isPreparing)
         let review = try #require(world.cleanAll.review)
         #expect(review.groups.map(\.part) == summary.nonZeroParts, "largest first, like the Overview's rows")
-        #expect(review.includedBytes == summary.totalBytes, "the number on the button is the Overview's total")
-        #expect(review.confirmTitle == "Prune \(DisplayText.bytes(summary.totalBytes))")
+        let web = try #require(review.group(.worktrees)?.cleanable.first { $0.title == "cobalt-web" },
+                               "\(review.groups.map { ($0.title, $0.items.map { "\($0.title) \($0.leftAlone ?? "")" }) })")
+        #expect(review.unticked == ["worktrees/\(web.id)"] && web.notes.first == "Not ticked: you used it 5 days ago.")
+        #expect(review.includedBytes == summary.totalBytes - (web.bytes ?? 0), "the number on the button is what is ticked")
+        #expect(review.cleanableBytes == summary.totalBytes + summary.upToBytes, "what it lists is the Overview's total")
+        #expect(review.includedUpToBytes == summary.bytes(.docker) && review.includedText(in: .docker).hasPrefix("Up to "))
+        #expect(review.confirmTitle == "Prune \(DisplayText.bytes(review.includedBytes))")
         for group in review.groups {
-            #expect(review.ticks(group.part) == .all, "\(group.title)")
+            #expect(review.ticks(group.part) == (group.part == .worktrees ? .some : .all), "\(group.title)")
             #expect(group.leftAlone.isEmpty, "\(group.title): \(group.leftAlone.map(\.title))")
-            #expect(review.includedBytes(in: group.part) == summary.bytes(group.part), "\(group.title)")
+            #expect(group.cleanable.compactMap(\.bytes).reduce(0, +) == summary.bytes(group.part), "\(group.title)")
         }
-        #expect(review.included(in: .worktrees).count == summary.count(.worktrees))
+        #expect(review.group(.worktrees)?.cleanable.count == summary.count(.worktrees))
         #expect(review.included(in: .derivedData).map(\.title).sorted() == ["Gone-aaa", "Gone-bbb"])
         #expect(review.group(.worktrees)?.safetyTag == "Branches kept")
         let removable = Set(world.models.worktrees.linkedRows.filter(\.canRemove).map(\.worktree.path))
-        #expect(Set(review.included(in: .worktrees).map(\.id)) == removable, "never a worktree with local work")
+        #expect(Set(review.included(in: .worktrees).map(\.id)) == removable.subtracting([web.id]), "never one with local work")
 
         // Unticking a group or one item takes it out of the total; ticking brings it back.
         var edited = review
         edited.setIncluded(false, group: .docker)
-        #expect(edited.ticks(.docker) == .none && edited.includedBytes == summary.totalBytes - summary.bytes(.docker))
-        let first = try #require(edited.group(.worktrees)?.cleanable.first)
+        #expect(edited.ticks(.docker) == .none && edited.includedBytes == review.includedBytes && edited.includedUpToBytes == 0)
+        let first = try #require(edited.included(in: .worktrees).first)
         edited.setIncluded(false, item: first, in: .worktrees)
         #expect(edited.ticks(.worktrees) == .some)
-        #expect(edited.included(in: .worktrees).count == summary.count(.worktrees) - 1)
+        #expect(edited.included(in: .worktrees).count == summary.count(.worktrees) - 2)
         edited.setIncluded(true, group: .worktrees)
-        #expect(edited.ticks(.worktrees) == .all)
+        #expect(edited.ticks(.worktrees) == .all && edited.includedBytes == summary.totalBytes)
+
+        // Only Docker ticked: the button says what its number is.
+        for group in edited.groups { edited.setIncluded(group.part == .docker, group: group.part) }
+        #expect(edited.confirmTitle == "Prune up to \(DisplayText.bytes(summary.bytes(.docker)))")
 
         world.cleanAll.dismiss()
         #expect(!world.cleanAll.isShowingSheet && world.cleanAll.review == nil)
+    }
+
+    /// A worktree you may still be using can go (its work is safe) but is never ticked for you: used in the last week, or
+    /// Bonsai couldn't tell when, or whether an app works inside it.
+    @Test func aWorktreeYouMayStillBeUsingStartsUnticked() throws {
+        func item(_ name: String, idle: IdleReport, notes: [SafetyReason] = []) -> RemovalConfirmation.Item {
+            let worktree = Worktree(path: "/tmp/\(name)", repoPath: "/tmp/r", head: "abc", branch: name, isMain: false, kind: .sibling)
+            return RemovalConfirmation.Item(assessment: WorktreeAssessment(
+                worktree: worktree, idle: idle, safety: SafetyReport(blockers: [], notes: notes, autoBlockers: notes),
+                estimatedBytes: 1_000
+            ))
+        }
+        let review = CleanAllReview(groups: [.init(.worktrees(RemovalConfirmation(items: [
+            item("today", idle: .idle(days: 0), notes: [.recentlyActive(days: 0)]),
+            item("sixth-day", idle: .idle(days: 6), notes: [.recentlyActive(days: 6)]),
+            item("a-week", idle: .idle(days: 7), notes: [.recentlyActive(days: 7)]),
+            item("old", idle: .idle(days: 60)),
+            item("no-date", idle: .unknown, notes: [.idleUnknown]),
+            item("no-process-list", idle: .idle(days: 60), notes: [.inUseUnknown]),
+        ])))])
+        #expect(review.included(in: .worktrees).map(\.title) == ["a-week", "old"])
+        #expect(review.startedUntickedCount == 4 && review.includedBytes == 2_000 && review.cleanableBytes == 6_000)
+        let notes = Dictionary(uniqueKeysWithValues: try #require(review.group(.worktrees)).items.map { ($0.title, $0.notes) })
+        #expect(notes["today"] == ["Not ticked: you used it today."])
+        #expect(notes["no-date"] == ["Not ticked: Bonsai couldn't tell when you last used it."])
+        #expect(notes["no-process-list"] == ["Not ticked: Bonsai couldn't check whether an app works inside it."])
+        #expect(notes["a-week"] == [] && notes["old"] == [])
+        var picked = review
+        picked.setIncluded(true, group: .worktrees)
+        #expect(picked.included(in: .worktrees).count == 6, "all of them can go once you tick them")
     }
 
     /// One confirm runs every ticked group through its screen's path, one after another, holding the guard and
@@ -88,7 +127,7 @@ struct CleanAllModelTests {
         defer { world.remove() }
         await world.cleanAll.begin()
         let review = try #require(world.cleanAll.review)
-        let kept = try #require(review.group(.worktrees)?.cleanable.first)
+        let kept = try #require(review.included(in: .worktrees).first)
         world.cleanAll.setIncluded(false, item: kept, in: .worktrees)
         let removed = review.included(in: .worktrees).filter { $0.id != kept.id }
 
@@ -113,6 +152,7 @@ struct CleanAllModelTests {
             #expect(!world.exists(URL(fileURLWithPath: item.id)), "\(item.title) removed")
         }
         #expect(world.exists(URL(fileURLWithPath: kept.id)), "unticked: left alone")
+        #expect(try world.exists(world.demo.url("cobalt-web")), "used last week: never ticked, so left alone")
         #expect(!world.exists(world.derivedData.appending(path: "Gone-aaa")))
         #expect(!world.exists(world.derivedData.appending(path: "Gone-bbb")))
         #expect(world.exists(world.derivedData.appending(path: "Live-ccc")))

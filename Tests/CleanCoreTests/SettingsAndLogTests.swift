@@ -11,8 +11,8 @@ struct SettingsAndLogTests {
         let settings = try SettingsStore(directory: folder.url).load()
         #expect(settings == Settings())
         #expect(settings.idleThresholdDays == 30 && settings.lowSpaceWarningGB == 10 && settings.reportOnlyDays == 7)
-        #expect(!settings.autoEnabled && !settings.includeClaudeInAuto)
-        #expect(settings.scanRoots.isEmpty && settings.autoEnabledAt == nil && settings.lastAutoRun == nil)
+        #expect(!settings.anyAutoEnabled)
+        #expect(settings.scanRoots.isEmpty && settings.lastAutoRun == nil)
         #expect(settings.menuBarShowsBar, "the menu-bar icon shows its bar until it is turned off")
         #expect(settings.menuBarColors == .standard, "and has the standard colours until they are changed")
     }
@@ -21,13 +21,12 @@ struct SettingsAndLogTests {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }
         let store = SettingsStore(directory: folder.url)
-        try Data(#"{"idleThresholdDays": 14, "futureKey": {"a": 1}, "lastAutoRun": {"removedCount": 2}}"#.utf8)
+        try Data(#"{"idleThresholdDays": 14, "futureKey": {"a": 1}, "lastAutoRun": {"date": "2026-01-01T00:00:00Z"}}"#.utf8)
             .write(to: store.fileURL)
         let settings = try store.load()
         #expect(settings.idleThresholdDays == 14)
-        #expect(settings.reportOnlyDays == 7 && !settings.autoEnabled)
-        #expect(settings.lastAutoRun?.removedCount == 2)
-        #expect(settings.lastAutoRun?.reportOnly == true)
+        #expect(settings.reportOnlyDays == 7 && !settings.anyAutoEnabled)
+        #expect(settings.lastAutoRun?.categories == [])
         #expect(settings.menuBarShowsBar, "a file from before the setting shows the bar")
         #expect(settings.menuBarColors == .standard, "and the standard colours")
     }
@@ -53,19 +52,19 @@ struct SettingsAndLogTests {
             scanRoots: ["~/code", "/work"],
             idleThresholdDays: 21,
             lowSpaceWarningGB: 20,
-            autoEnabled: true,
-            autoEnabledAt: date,
             reportOnlyDays: 3,
-            includeClaudeInAuto: true,
-            lastAutoRun: AutoRunSummary(date: date, reportOnly: false, removedCount: 4, freedBytes: 9_000,
-                                        notifiedCount: 2, failures: ["x: refused"])
+            lastAutoRun: AutoRunSummary(date: date, categories: [
+                AutoCleanRun(category: .toolCaches, reportOnly: false, plannedCount: 2, cleanedCount: 1, freedBytes: 9_000,
+                             leftAlone: ["npm: in use"]),
+            ]),
+            autoCleanSince: AutoCleanSwitches(toolCaches: date)
         )
         try store.save(settings)
         #expect(try store.load() == settings)
 
         let text = try String(contentsOf: store.fileURL, encoding: .utf8)
-        #expect(text.contains("\"autoEnabledAt\" : \"2027-01-15T08:00:00Z\""))
-        let keys = ["autoEnabled\"", "autoEnabledAt", "idleThresholdDays", "includeClaudeInAuto", "lastAutoRun",
+        #expect(text.contains("\"toolCaches\" : \"2027-01-15T08:00:00Z\""))
+        let keys = ["autoCleanSince", "idleThresholdDays", "lastAutoRun",
                     "lowSpaceWarningGB", "reportOnlyDays", "scanRoots"]
         let offsets = keys.map { text.range(of: "\"\($0)")!.lowerBound }
         #expect(offsets == offsets.sorted())
@@ -162,7 +161,7 @@ struct SettingsAndLogTests {
         #expect(throws: RemovalLog.LogError.self) { try log.markRestored(id: UUID(), at: restoredAt) }
     }
 
-    // Item 12, then wave 4: a threshold below 7 days would make a worktree used last week auto-ready.
+    // Item 12, then wave 4: a threshold below 7 days would make a worktree used last week "ready".
     @Test func outOfRangeSettingsAreErrors() throws {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }

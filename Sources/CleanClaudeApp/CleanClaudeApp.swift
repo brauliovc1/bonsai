@@ -7,8 +7,8 @@ import SwiftUI
 /// and the Settings window. No Dock icon (LSUIElement) except while the main window is open. The main window opens
 /// when someone opens the app, and again when they open it while it runs (AppDelegate).
 ///
-/// At launch: the first scan, the free-space label (every five minutes), and auto mode's scheduler (a check
-/// now, hourly and a few minutes after a wake; each runs only when auto mode is on and a day has passed).
+/// At launch: the first scan, the free-space label (every five minutes), and auto clean's scheduler (a check
+/// now, hourly and a few minutes after a wake; each runs only when auto clean is on and a day has passed).
 /// Quitting waits for a removal in progress (AppDelegate).
 @main
 struct CleanClaudeApp: App {

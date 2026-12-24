@@ -54,11 +54,11 @@ struct MainWindowView: View {
         case .worktrees: WorktreesView(model: models.worktrees, navigation: models.navigation)
         case .projects: ProjectsView(model: models.projects, navigation: models.navigation)
         case .caches: CachesView(model: models.caches)
-        case .dockerSimulators: DockerSimulatorsView(model: models.dockerSimulators)
+        case .dockerSimulators: DockerSimulatorsView(model: models.dockerSimulators, volumes: models.dockerVolumes)
         case .derivedData: DerivedDataView(model: models.derivedData)
         case .recentlyRemoved: RecentlyRemovedView(model: models.removals)
         case .claudeUsage: ClaudeUsageView(model: models.claudeUsage)
-        case .codexUsage: CodingToolUsageView(model: models.codexUsage)
+        case .codexUsage: CodingToolUsageView(model: models.codexUsage, tempFolders: models.codexTemp)
         case .cursorUsage: CodingToolUsageView(model: models.cursorUsage)
         }
     }
@@ -95,7 +95,8 @@ private struct SidebarRow: View {
 
     var body: some View {
         Label {
-            Text(section.title)
+            // "Docker & Simulators" beside "≤ 14.6 GB" is a few points too wide: it tightens before it is cut off.
+            Text(section.title).lineLimit(1).allowsTightening(true).minimumScaleFactor(0.88)
         } icon: {
             if let appIcon = InstalledAppIcon.icon(for: section) {
                 Image(nsImage: appIcon)

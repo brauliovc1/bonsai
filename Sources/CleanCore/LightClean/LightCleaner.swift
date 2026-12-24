@@ -1,6 +1,6 @@
 import Foundation
 
-/// Deletes light-clean candidates (PLAN §4.2). Manual only: auto mode never calls this.
+/// Deletes light-clean candidates (PLAN §4.2). Auto clean never calls this for a worktree.
 ///
 /// For each folder, in this order: every condition the finder checked is checked again (name, tracks
 /// nothing, ignored, nothing in `git status`, not a symlink, no checkout with local work inside); then a

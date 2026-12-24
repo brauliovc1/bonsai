@@ -18,15 +18,12 @@ enum VerdictText {
         if let bytes = assessment.estimatedBytes { facts.append("~\(ByteFormatting.string(bytes))") }
         lines.append("\(display.string(worktree.url))  (\(facts.joined(separator: ", ")))")
 
-        let manual = safety.manualAllowed ? "can be removed by hand" : "can't be removed"
-        let auto = safety.autoEligible ? "auto mode would remove it" : "auto mode would leave it"
-        lines.append("  verdict: \(assessment.status.label): \(manual); \(auto)")
+        lines.append("  verdict: \(assessment.status.label): \(safety.manualAllowed ? "can be removed" : "can't be removed")")
         for reason in safety.blockers {
             lines.append("  blocked: \(reason.sentence)")
         }
         for reason in safety.notes where reason != .claudeSession {
-            let autoOnly = safety.autoOnlyBlockers.contains(reason) ? " (keeps auto mode away)" : ""
-            lines.append("  note: \(reason.sentence)\(autoOnly)")
+            lines.append("  note: \(reason.sentence)")
         }
         for case .ignoredUserFiles(let paths) in safety.notes where paths.count > 5 {
             lines.append("  ignored files that would be deleted: \(paths.joined(separator: ", "))")

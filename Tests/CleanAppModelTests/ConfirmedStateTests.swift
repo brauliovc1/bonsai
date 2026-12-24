@@ -18,7 +18,7 @@ struct ConfirmedStateTests {
         let confirmation = await model.prepareRemoval(model.ids([archive]))
         let item = try #require(confirmation.allowed.first)
         #expect(item.ignoredUserFiles == [".env"])
-        #expect(model.row(archive)?.statusLabel == "AUTO-READY", "the row is still the scan's; the sheet looked again")
+        #expect(model.row(archive)?.statusLabel == "READY", "the row is still the scan's; the sheet looked again")
     }
 
     /// 1(b), review experiment E1: a file written after the sheet opened stops the removal.

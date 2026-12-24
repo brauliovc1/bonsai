@@ -42,23 +42,3 @@ struct StaleRecordTests {
         #expect(realReport.manualAllowed, "\(realReport.blockers)")
     }
 }
-
-@Suite("Stale records and auto mode")
-struct StaleRecordAutoTests {
-    /// Idle for 40 days and nothing else wrong: a stale record is still never removed, and never reported
-    /// as "kept only because of local work" either.
-    @Test func autoModeNeitherRemovesNorNotifiesForAStaleRecord() {
-        let worktree = Worktree(path: "/tmp/shared", repoPath: "/tmp/alpha", head: "abc", branch: "a-task", isMain: false, kind: .sibling)
-        let state = WorktreeState(staleRecord: "/tmp/bravo/.git/worktrees/shared")
-        let safety = SafetyCheck.evaluate(
-            worktree: worktree, state: state, idle: .idle(days: 40), settings: Settings(),
-            cwdIndex: ProcessCwdIndex(entries: [])
-        )
-        #expect(!safety.manualAllowed && !safety.autoEligible)
-        let assessment = WorktreeAssessment(worktree: worktree, idle: .idle(days: 40), safety: safety)
-        let plan = AutoPlanner.plan([assessment], settings: Settings(), now: Date())
-        #expect(plan.remove.isEmpty)
-        #expect(plan.notifyLocalWork.isEmpty)
-        #expect(plan.skipped.count == 1)
-    }
-}

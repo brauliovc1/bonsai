@@ -42,7 +42,7 @@ struct PackageCopyInsideTests {
         var remover = Remover(git: world.fixture.git, settings: Settings(), environment: world.fixture.environment())
         remover.captureCwdIndex = { ProcessCwdIndex(entries: []) }
         await #expect(throws: RemovalError.self) {
-            try await remover.remove(try await world.worktree(wt), mode: .manual, estimatedBytes: nil,
+            try await remover.remove(try await world.worktree(wt), estimatedBytes: nil,
                                      knownWorktrees: try await known(world))
         }
         #expect(FileManager.default.fileExists(atPath: mine.appending(path: "work.txt").path))
@@ -130,7 +130,7 @@ struct PackageCopyInsideTests {
         var remover = Remover(git: world.fixture.git, settings: Settings(), environment: world.fixture.environment())
         remover.captureCwdIndex = { ProcessCwdIndex(entries: []) }
         await #expect(throws: RemovalError.self) {
-            try await remover.remove(try await world.worktree(wt), mode: .manual, estimatedBytes: nil,
+            try await remover.remove(try await world.worktree(wt), estimatedBytes: nil,
                                      knownWorktrees: try await known(world))
         }
         #expect(FileManager.default.fileExists(atPath: mine.appending(path: "work.txt").path))

@@ -10,7 +10,6 @@ struct BonsaiCommand: AsyncParsableCommand {
             RemoveCommand.self,
             RestoreCommand.self,
             PruneCommand.self,
-            AutoCommand.self,
             LogCommand.self,
             SettingsCommand.self,
             DockerCommand.self,

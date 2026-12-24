@@ -1,21 +1,20 @@
 import CleanCore
 import Foundation
 
-/// The one path every auto-mode run takes.
+/// The one path every auto clean run takes.
 extension AutoModeModel {
     /// The launch, wake and hourly check: runs when `AutoSchedule.shouldRun` says so (on, and at least 24 h
     /// since the last run), with the settings read now. It is asked again under the cleanup lock, so another
     /// app instance that just ran makes this one skip.
     public func checkSchedule() async {
         guard !isRunning, !app.isQuitting else { return }
-        repairMissingStartDate()
         guard let settings = try? SettingsEditor.current(app),
               AutoSchedule.shouldRun(now: now, settings: settings) else { return }
         _ = await run(onlyIfDue: true)
     }
 
-    /// Runs auto mode now, on the same path as the scheduled run (report-only inside the window). Does
-    /// nothing while a run is going or when auto mode is off; when another cleanup (here, in another app
+    /// Runs auto clean now, on the same path as the scheduled run (a category in its report-only week only reports).
+    /// Does nothing while a run is going or when everything is off; when another cleanup (here, in another app
     /// instance or in the CLI) holds the lock it doesn't start and the next check tries again. Returns what
     /// was saved as `lastAutoRun`, nil when nothing ran.
     @discardableResult
@@ -24,8 +23,8 @@ extension AutoModeModel {
     }
 
     private enum RunResult {
-        /// The worktree outcome (nil when worktree auto mode is off), the summary, and each category's report.
-        case ran(AutoRunner.Outcome?, AutoRunSummary, [CleanAllReport.Group])
+        /// The summary, and the report of each category that cleaned.
+        case ran(AutoRunSummary, [CleanAllReport.Group])
         case notDue
         case problem(String)
     }
@@ -34,35 +33,33 @@ extension AutoModeModel {
         guard !isRunning else { return nil }
         isRunning = true
         defer { isRunning = false }
-        stopRequested = false
-        repairMissingStartDate()
         do {
             guard try SettingsEditor.current(app).anyAutoEnabled else {
-                error = "Auto mode is off."
+                error = "Auto clean is off."
                 return nil
             }
         } catch {
-            self.error = "Auto mode didn't run: \(error)"
+            self.error = "Auto clean didn't run: \(error)"
             return nil
         }
         let finished = await app.cleaningUp(byAutoMode: true) { () -> RunResult in
-            let result = await planAndRun(onlyIfDue: onlyIfDue)
+            let result = await lookAndRun(onlyIfDue: onlyIfDue)
             // Saved while the lock is still held, so another instance's due check sees this run.
-            if case .ran(_, let summary, _) = result { record(summary) }
+            if case .ran(let summary, _) = result { record(summary) }
             return result
         }
         guard let result = finished else {
-            error = "Auto mode waited: \(app.busyReason). The next check tries again."
+            error = "Auto clean waited: \(app.busyReason). The next check tries again."
             return nil
         }
         switch result {
         case .notDue:
             return nil
         case .problem(let problem):
-            error = "Auto mode didn't run: \(problem)"
+            error = "Auto clean didn't run: \(problem)"
             return nil
-        case .ran(let outcome, let summary, let groups):
-            await finish(outcome, summary: summary, groups: groups)
+        case .ran(let summary, let groups):
+            await finish(summary, groups: groups)
             return summary
         }
     }
@@ -77,21 +74,16 @@ extension AutoModeModel {
     }
 
     /// Refreshes and notifies, after the lock is released.
-    private func finish(_ outcome: AutoRunner.Outcome?, summary: AutoRunSummary, groups: [CleanAllReport.Group]) async {
-        let removedWorktrees = !(outcome?.removed.isEmpty ?? true)
-        let cleanedSomething = groups.contains { $0.cleanedCount > 0 }
-        if app.isQuitting || (!removedWorktrees && !cleanedSomething) {
+    private func finish(_ summary: AutoRunSummary, groups: [CleanAllReport.Group]) async {
+        if let parts, !app.isQuitting, groups.contains(where: { $0.cleanedCount > 0 }) {
+            await parts.finish(groups, rescanWorktrees: false)
+        } else {
             app.reloadLog()
             app.disk.refresh()
-        } else if let parts, !groups.isEmpty {
-            await parts.finish(groups, rescanWorktrees: removedWorktrees)
-        } else {
-            await app.cleanupFinished()
         }
-        // Nobody wants to hear about a part after turning it off, nor from an app that is quitting.
+        // Nobody wants to hear about a category after turning it off, nor from an app that is quitting.
         let saved = try? SettingsEditor.current(app)
         var said = summary
-        if stopRequested || saved?.autoEnabled != true { said.worktreesIncluded = false }
         said.categories = summary.categories.filter { saved?.isAutoCleanEnabled($0.category) == true }
         if !app.isQuitting, let content = NotificationContent.autoRun(said, appName: appName) {
             await notifier.post(content)
@@ -99,8 +91,8 @@ extension AutoModeModel {
         await onRunFinished?()
     }
 
-    /// Scan, plan, run. Inside the cleanup guard and `cleanup.lock`. `started` is the summary's date.
-    private func planAndRun(onlyIfDue: Bool) async -> RunResult {
+    /// Looks at each category that is on and runs it. Inside the cleanup guard and `cleanup.lock`.
+    private func lookAndRun(onlyIfDue: Bool) async -> RunResult {
         let started = now
         // Under the lock: another instance may have run since the check outside it.
         if onlyIfDue {
@@ -108,33 +100,23 @@ extension AutoModeModel {
                 return .notDue
             }
         }
-        await app.refresh()
-        if let problem = app.problem { return .problem(problem) }
-        guard let scan = app.scan, let git = app.git else { return .problem("nothing was scanned") }
-        // The settings the scan read: its verdicts were made with them.
-        let settings = app.settings
-        guard settings.anyAutoEnabled else { return .problem("auto mode was turned off") }
-        var outcome: AutoRunner.Outcome?
-        if settings.autoEnabled {
-            let plan = AutoPlanner.plan(app.assessments, settings: settings, now: now)
-            await afterPlanning()
-            let remover = Remover(git: git, settings: settings, environment: app.environment)
-            outcome = await AutoRunner(remover: remover).run(plan, knownWorktrees: scan.worktrees) { [weak self] in
-                // nil = go on; a model that is gone stops the run.
-                guard let self else { return .turnedOff }
-                return await stopReason(planned: settings)
-            }
+        // Project folders are looked at from the checkouts a scan finds; the scan reads the settings again too.
+        if (try? SettingsEditor.current(app))?.isAutoCleanEnabled(.projectFolders) == true {
+            await app.refresh()
+            if let problem = app.problem { return .problem(problem) }
+        } else {
+            app.reloadSettings()
         }
+        let settings = app.settings
+        guard settings.anyAutoEnabled else { return .problem("it was turned off") }
+        await beforeCategories()
         let (runs, groups) = await runCategories(planned: settings)
-        var summary = outcome?.summary(date: started) ?? AutoRunSummary(date: started, reportOnly: false)
-        summary.worktreesIncluded = settings.autoEnabled
-        summary.categories = runs
-        return .ran(outcome, summary, groups)
+        return .ran(AutoRunSummary(date: started, categories: runs), groups)
     }
 
-    /// The always-safe categories that are on, one after another, each from a fresh look: inside its report-only week
-    /// it only counts what it would clean; after it, everything ready goes through its screen's path, each item
-    /// checked again right before its delete, and `categoryStop` asked before each one.
+    /// The categories that are on, one after another, each from a fresh look: inside its report-only week it only counts
+    /// what it would clean; after it, everything ready goes through its screen's path, each item checked again right
+    /// before its delete, and `categoryStop` asked before each one.
     private func runCategories(planned: Settings) async -> ([AutoCleanRun], [CleanAllReport.Group]) {
         guard let parts else { return ([], []) }
         var runs: [AutoCleanRun] = []
@@ -183,20 +165,5 @@ extension AutoModeModel {
             return .rulesChanged
         }
         return nil
-    }
-
-    /// Asked before each removal and inside `Remover` right before git runs: nil to go on. Stops when the
-    /// app is quitting, auto mode was turned off (here or on disk), or the saved rules are no longer the ones
-    /// the plan used (Claude setting, threshold, report-only window). The settings are re-read from disk
-    /// under `settings.lock`; a file that can't be read stops the run.
-    func stopReason(planned: Settings) -> RemovalStop? {
-        if app.isQuitting { return .quitting }
-        if stopRequested { return .turnedOff }
-        guard let saved = try? SettingsEditor.current(app) else { return .rulesChanged }
-        guard saved.autoEnabled else { return .turnedOff }
-        let sameRules = saved.includeClaudeInAuto == planned.includeClaudeInAuto
-            && saved.effectiveIdleThresholdDays == planned.effectiveIdleThresholdDays
-            && !AutoSchedule.isReportOnly(now: now, settings: saved)
-        return sameRules ? nil : .rulesChanged
     }
 }

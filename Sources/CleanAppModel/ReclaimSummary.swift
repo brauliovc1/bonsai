@@ -3,6 +3,9 @@ import Foundation
 /// What Bonsai can free (PLAN §8.6): the one total behind the Overview's "Bonsai can free about X" and cards, the
 /// sidebar's badges and the menu window's "Ready to clean". Each byte is counted once: Project folders leave out
 /// the checkouts that are ready-to-remove worktrees (Worktrees counts those whole, dependencies and all).
+///
+/// Docker only says the most its prune can free, which is often far more than it does, so its size is always shown as
+/// "up to" and never added to the total (`Part.isUpperBound`).
 public struct ReclaimSummary: Equatable, Sendable {
     /// One part of the total, from the screen that frees it.
     public enum Part: String, CaseIterable, Sendable, Identifiable {
@@ -20,6 +23,9 @@ public struct ReclaimSummary: Equatable, Sendable {
         case simulators
 
         public var id: String { rawValue }
+
+        /// Its size is the most that can go, not an estimate of what will: shown as "up to", left out of the total.
+        public var isUpperBound: Bool { self == .docker }
 
         public var title: String {
             switch self {
@@ -65,8 +71,30 @@ public struct ReclaimSummary: Equatable, Sendable {
 
     public func bytes(_ parts: [Part]) -> Int64 { parts.map(bytes).reduce(0, +) }
 
-    /// Every measured part added up.
-    public var totalBytes: Int64 { bytes(Part.allCases) }
+    /// Every measured part added up, without the ones that only know an upper bound.
+    public var totalBytes: Int64 { bytes(Part.allCases.filter { !$0.isUpperBound }) }
+
+    /// What the upper-bound parts could free at most, on top of the total (Docker).
+    public var upToBytes: Int64 { bytes(Part.allCases.filter(\.isUpperBound)) }
+
+    /// Some part has something to free, whether it is in the total or an upper bound.
+    public var hasSomethingToFree: Bool { !nonZeroParts.isEmpty }
+
+    /// The headline number: "23.2 GB"; "Up to 12.7 GB" when only Docker has something.
+    public var totalText: String {
+        totalBytes == 0 && upToBytes > 0 ? "Up to \(DisplayText.bytes(upToBytes))" : DisplayText.bytes(totalBytes)
+    }
+
+    /// Under the headline number: "Docker may free up to 12.7 GB more."; nil when there is nothing to add to it.
+    public var upToText: String? {
+        totalBytes > 0 && upToBytes > 0 ? "Docker may free up to \(DisplayText.bytes(upToBytes)) more." : nil
+    }
+
+    /// Parts added up, as a card says it: "6.9 GB"; "Up to 12.7 GB" when an upper bound is among them.
+    public func sizeText(_ parts: [Part]) -> String {
+        let size = DisplayText.bytes(bytes(parts))
+        return bytes(parts.filter(\.isUpperBound)) > 0 ? "Up to \(size)" : size
+    }
 
     /// Parts with something to free, largest first (ties in `Part` order).
     public var nonZeroParts: [Part] {
@@ -99,7 +127,7 @@ public struct ReclaimSummary: Equatable, Sendable {
     /// The menu window's tooltip: one line per part with something to free (zero parts left out), then what is
     /// still being measured.
     public var partsHelp: String {
-        var lines = nonZeroParts.map { "\($0.title): \(DisplayText.bytes(bytes($0)))" }
+        var lines = nonZeroParts.map { "\($0.title): \($0.isUpperBound ? "up to " : "")\(DisplayText.bytes(bytes($0)))" }
         if lines.isEmpty { lines.append(pendingParts.isEmpty ? "Nothing to clean right now." : "Nothing found yet.") }
         if !pendingParts.isEmpty {
             lines.append("Not measured yet: " + pendingParts.map(\.title).joined(separator: ", "))

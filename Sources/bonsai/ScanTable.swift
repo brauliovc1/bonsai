@@ -63,7 +63,7 @@ struct ScanTable {
         }
         let groups = Dictionary(grouping: allAssessments.filter { !$0.worktree.isMain }, by: \.status.group)
             .mapValues(\.count)
-        line += "; linked: \(groups["auto-ready", default: 0]) auto-ready, \(groups["safe", default: 0]) safe, "
+        line += "; linked: \(groups["ready", default: 0]) ready, \(groups["safe", default: 0]) safe, "
             + "\(groups["blocked", default: 0]) blocked"
         if assessments.count != allAssessments.count {
             line += "; showing \(assessments.count)"

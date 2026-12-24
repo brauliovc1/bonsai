@@ -43,9 +43,9 @@ public final class MenuBarModel {
 
     /// What Bonsai can free: the Overview's total, nil until something has been measured. `ScreenModels` sets it.
     @ObservationIgnored public var reclaimableBytes: @MainActor () -> Int64? = { nil }
-    /// For the low-space notification's buttons: what the always-safe set holds and the whole total, measured first if
-    /// needed. `ScreenModels` sets it; nil: no buttons.
-    @ObservationIgnored var lowSpaceSizes: (@MainActor () async -> (safe: Int64, total: Int64))?
+    /// For the low-space notification's buttons: what the always-safe set holds, the whole total, and what Docker could
+    /// free at most on top of it, measured first if needed. `ScreenModels` sets it; nil: no buttons.
+    @ObservationIgnored var lowSpaceSizes: (@MainActor () async -> (safe: Int64, total: Int64, upTo: Int64))?
 
     public var freeSpaceText: String { FreeSpaceText.label(app.disk.freeBytes) }
     /// The icon draws the bar beside the tree (`Settings.menuBarShowsBar`).
@@ -94,18 +94,24 @@ public final class MenuBarModel {
 
     /// Measures the free space again and warns when it is low.
     public func refresh() async {
-        if app.disk.folder == nil { app.disk.point(at: app.environment.homeDirectory) }
-        app.disk.refresh()
+        measure()
         await checkLowSpace()
     }
 
-    /// Refreshes now and every five minutes until `stopRefreshing()`.
+    private func measure() {
+        if app.disk.folder == nil { app.disk.point(at: app.environment.homeDirectory) }
+        app.disk.refresh()
+    }
+
+    /// Measures now and every five minutes until `stopRefreshing()`. The low-space check runs beside the loop: it can wait
+    /// for the person to answer macOS's permission question, and the free space goes on being measured meanwhile.
     public func startRefreshing() {
         guard refreshTask == nil else { return }
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await refresh()
+                measure()
+                Task { await self.checkLowSpace() }
                 try? await Task.sleep(for: Self.refreshInterval)
             }
         }
@@ -116,9 +122,11 @@ public final class MenuBarModel {
         refreshTask = nil
     }
 
-    /// Posts the low-space notification when space is low and none was posted in the last day. The date is
-    /// saved only when a notification was really shown (notifications not allowed = nothing written, also no
-    /// settings.json on a fresh install). Unreadable settings = no notification.
+    /// Posts the low-space notification when space is low and none was posted in the last day. The first time, macOS asks
+    /// whether Bonsai may show notifications: here, when there is something to say, so nobody misses the warning because
+    /// they never turned auto clean on. Not allowed: nothing is measured or posted. The date is saved only when a
+    /// notification was really shown (not allowed = nothing written, also no settings.json on a fresh install).
+    /// Unreadable settings = no notification.
     public func checkLowSpace() async {
         guard isLow, let free = app.disk.freeBytes, !isCheckingLowSpace else { return }
         isCheckingLowSpace = true
@@ -129,10 +137,11 @@ public final class MenuBarModel {
         where last <= now && now.timeIntervalSince(last) < Self.noticeInterval {
             return
         }
+        guard await notifier.requestAuthorization() else { return }
         let sizes = await lowSpaceSizes?()
         let posted = await notifier.post(.lowSpace(
             freeBytes: free, warningGB: settings.lowSpaceWarningGB, volumeName: app.disk.volumeName,
-            safeBytes: sizes?.safe, canFreeBytes: sizes?.total, appName: appName
+            safeBytes: sizes?.safe, canFreeBytes: sizes?.total, upToBytes: sizes?.upTo, appName: appName
         ))
         guard posted else { return }
         lastNotice = now

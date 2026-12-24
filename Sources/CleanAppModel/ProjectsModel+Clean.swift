@@ -104,7 +104,7 @@ extension ProjectsModel {
         return report
     }
 
-    /// After a clean of these checkouts (here, in the one review or in auto mode): `afterCleanup` reads the log and the
+    /// After a clean of these checkouts (here, in the one review or in auto clean): `afterCleanup` reads the log and the
     /// free space again and measures them again; the projects the log entries it reads name are kept for the one look
     /// that follows, at these checkouts and those projects.
     func finishClean(of checkouts: [Worktree], afterCleanup: () async -> Void) async {

@@ -67,7 +67,9 @@ struct OverviewModelTests {
         // Nothing idle 30+ days in the demo world, and no cache in its home.
         #expect(summary.state(.projectFolders) == .measured(bytes: 0, count: 0))
         #expect(summary.state(.toolCaches) == .measured(bytes: 0, count: 0))
-        #expect(summary.totalBytes == ReclaimSummary.Part.allCases.map { summary.bytes($0) }.reduce(0, +))
+        #expect(summary.totalBytes == ReclaimSummary.Part.allCases.filter { $0 != .docker }.map { summary.bytes($0) }.reduce(0, +),
+                "Docker's number is an upper bound: not in the total")
+        #expect(summary.upToBytes == 6_200_000_000 && summary.upToText == "Docker may free up to \(DisplayText.bytes(6_200_000_000)) more.")
         #expect(summary.pendingParts.isEmpty)
         #expect(world.overview.canFreeText == "Bonsai can free about \(DisplayText.bytes(summary.totalBytes))")
     }
@@ -159,7 +161,8 @@ struct OverviewModelTests {
             #expect(!world.overview.cards.isEmpty)
             for card in world.overview.cards {
                 #expect(card.title == card.category.section.title)
-                #expect(card.sizeText == card.category.section.badge(in: summary), "\(card.category)")
+                #expect(card.sizeText.replacingOccurrences(of: "Up to", with: "≤") == card.category.section.badge(in: summary),
+                        "\(card.category)")
             }
             let badged = SidebarSection.allCases.filter { $0.badge(in: summary) != nil }
             #expect(Set(world.overview.cards.map(\.category.section)) == Set(badged), "a card for every badge, no more")

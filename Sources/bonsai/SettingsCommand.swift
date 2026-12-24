@@ -36,21 +36,14 @@ struct SettingsCommand: AsyncParsableCommand {
         rows.append(["menuBarShowsBar", "\(settings.menuBarShowsBar)"])
         rows.append(["menuBarColors", MenuBarColors.Level.allCases
             .map { "\($0.rawValue) \(settings.menuBarColors[$0].text)" }.joined(separator: ", ")])
-        rows.append(["autoEnabled", "\(settings.autoEnabled)"])
-        rows.append(["autoEnabledAt", settings.autoEnabledAt.map(DateText.short) ?? "-"])
         rows.append(["reportOnlyDays", "\(settings.reportOnlyDays)"])
-        rows.append(["  report-only now", "\(settings.isReportOnly(now: now))"])
-        rows.append(["includeClaudeInAuto", "\(settings.includeClaudeInAuto)"])
         for category in AutoCleanCategory.allCases {
             let since = settings.autoCleanSince[category]
             let trial = since != nil && settings.isReportOnly(category, now: now) ? ", report-only now" : ""
             rows.append(["autoCleanSince.\(category.rawValue)", since.map { DateText.short($0) + trial } ?? "off"])
         }
         if let run = settings.lastAutoRun {
-            let mode = run.reportOnly ? "report-only" : "removed \(run.removedCount)"
-            rows.append(["lastAutoRun", "\(DateText.short(run.date)): \(mode), freed "
-                + "\(ByteFormatting.string(run.freedBytes)), notified \(run.notifiedCount), "
-                + "\(run.failures.count) failures"])
+            rows.append(["lastAutoRun", "\(DateText.short(run.date)): freed \(ByteFormatting.string(run.freedBytes))"])
             for category in run.categories {
                 let done = category.reportOnly
                     ? "report-only, would clean \(category.plannedCount)"

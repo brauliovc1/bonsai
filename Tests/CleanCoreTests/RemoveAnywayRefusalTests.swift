@@ -200,29 +200,4 @@ struct RemoveAnywayRefusalTests {
         #expect(after.changes(since: before) == ["Uncommitted or untracked files: changed: draft.md."])
         #expect(before.changes(since: before).isEmpty)
     }
-
-    /// Auto mode never removes a blocked worktree, Remove anyway or not, and never passes `--force`.
-    @Test func autoModeNeverRemovesABlockedWorktree() async throws {
-        let world = try await RemoveAnywayWorld.make()
-        defer { world.remove() }
-        let idle = try await world.safety.sibling("idle")
-        let dirty = try await world.safety.sibling("dirty")
-        try world.fixture.write("work\n", to: "work.txt", in: dirty)
-        let environment = world.fixture.environment(clockOffset: 40 * 86_400)
-        let settings = Settings(autoEnabled: true, autoEnabledAt: environment.now())
-        let assessor = WorktreeAssessor(git: world.fixture.git, settings: settings, environment: environment)
-        let rows = await assessor.assess(try await world.known(), cwdIndex: ProcessCwdIndex(entries: []))
-        #expect(rows.first { $0.worktree.branch == "dirty" }?.removeAnyway.lossList != nil, "offered by hand")
-
-        let plan = AutoPlanner.plan(rows, settings: settings, now: environment.now())
-        #expect(plan.remove.map(\.worktree.branch) == ["idle"])
-        var remover = Remover(git: world.spy.git, settings: settings, environment: environment)
-        remover.captureCwdIndex = { ProcessCwdIndex(entries: []) }
-        let outcome = await AutoRunner(remover: remover).run(plan, ignoringReportOnly: true)
-        #expect(outcome.removed.map(\.entry.branch) == ["idle"])
-        #expect(!FileManager.default.fileExists(atPath: idle.path))
-        #expect(FileManager.default.fileExists(atPath: dirty.appending(path: "work.txt").path))
-        #expect(world.removeCalls.count == 1 && world.removeCalls.allSatisfy { !$0.contains("--force") }, "\(world.removeCalls)")
-        #expect(try world.log.entries().allSatisfy { $0.action == .worktreeRemove && $0.mode == .auto })
-    }
 }

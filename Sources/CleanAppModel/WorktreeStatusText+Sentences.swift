@@ -21,7 +21,7 @@ extension WorktreeStatusText {
             let names = processes.map(\.description).joined(separator: ", ")
             return "\(names.isEmpty ? "An app" : names) works inside it. Quit it or leave the folder, then refresh."
         case .inUseUnknown:
-            return "Bonsai couldn't check which apps work inside (lsof is missing), so auto clean leaves it alone."
+            return "Bonsai couldn't check which apps work inside (lsof is missing). Make sure nothing does first."
         case .uncommitted(let count):
             let files = count == 1 ? "1 file has changes" : "\(count) files have changes"
             return "\(files) that aren't committed and would be lost. Commit or discard them first."
@@ -61,9 +61,9 @@ extension WorktreeStatusText {
         case .claudeSession:
             return SafetyReason.claudeSessionWarning
         case .recentlyActive(let days):
-            return "You worked here \(DisplayText.daysAgo(days).lowercased()), so auto clean waits until it has been idle longer."
+            return "You worked here \(DisplayText.daysAgo(days).lowercased()), so make sure you're done with it."
         case .idleUnknown:
-            return "Bonsai couldn't tell when it was last used, so auto clean leaves it alone."
+            return "Bonsai couldn't tell when it was last used."
         case .gitError(let message):
             return "git couldn't read it: \(message)"
         case .staleRecord(let leadsTo):
@@ -79,7 +79,7 @@ extension WorktreeStatusText {
         }
         switch assessment.status {
         case .autoReady:
-            return "It's pushed and clean, so you can remove it (auto clean would too); its branch is kept."
+            return "It's pushed and clean, so you can remove it; its branch is kept."
         case .safe:
             let unpushed = assessment.safety.notes.first { if case .localOnlyCommits = $0 { true } else { false } }
             return unpushed.map(sentence(for:)).map { "You can remove it. " + $0 } ?? "You can remove it; its branch is kept."

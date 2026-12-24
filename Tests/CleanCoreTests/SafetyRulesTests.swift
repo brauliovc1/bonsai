@@ -149,7 +149,7 @@ struct SafetyRulesTests {
         #expect(report.manualAllowed && report.autoEligible)
     }
 
-    @Test func claudeWorktreeWarnsAndIsSkippedByAutoUnlessIncluded() async throws {
+    @Test func claudeWorktreeWarnsAndIsNotReady() async throws {
         let world = try await SafetyWorld.make()
         defer { world.remove() }
         let wt = try await world.fixture.addClaudeWorktree(to: world.repo, name: "task")
@@ -157,10 +157,6 @@ struct SafetyRulesTests {
         #expect(report.notes == [.claudeSession])
         #expect(report.manualAllowed && !report.autoEligible)
         #expect(SafetyReason.claudeSession.sentence == SafetyReason.claudeSessionWarning)
-
-        let included = try await world.check(wt, settings: Settings(includeClaudeInAuto: true))
-        #expect(included.notes == [.claudeSession])
-        #expect(included.manualAllowed && included.autoEligible)
     }
 
     @Test func idleBelowThresholdSkipsAutoOnly() async throws {

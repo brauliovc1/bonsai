@@ -4,8 +4,8 @@ import CleanTestSupport
 import Foundation
 import Testing
 
-/// One cleanup at a time with auto mode, and when its checks run.
-@Suite("Auto mode guard and schedule")
+/// One cleanup at a time with auto clean, and when its checks run.
+@Suite("Auto clean guard and schedule")
 @MainActor
 struct AutoModeScheduleTests {
     @Test func aManualCleanupKeepsTheRunFromStartingAndTheNextCheckTriesAgain() async throws {
@@ -17,18 +17,18 @@ struct AutoModeScheduleTests {
 
         await world.autoMode.checkSchedule()
         #expect(try world.saved().lastAutoRun == nil, "it did not start")
-        #expect(world.autoMode.error == "Auto mode waited: another cleanup is still running. The next check tries again.")
-        #expect(try world.exists("atlas-archive"))
+        #expect(world.autoMode.error == "Auto clean waited: another cleanup is still running. The next check tries again.")
+        #expect(try world.derivedDataNames().count == 3)
         #expect(world.app.busyReason == "another cleanup is still running")
 
         await gate.open()
         _ = await manual.value
         await world.autoMode.checkSchedule()
-        #expect(try world.saved().lastAutoRun?.removedCount == 1, "the next check ran it")
-        #expect(try !world.exists("atlas-archive"))
+        #expect(try world.saved().lastAutoRun?.categories.first?.cleanedCount == 2, "the next check ran it")
+        #expect(try world.derivedDataNames() == ["Live-ccc"])
     }
 
-    @Test func manualCleanupsAreRefusedWhileAutoModeRuns() async throws {
+    @Test func manualCleanupsAreRefusedWhileAutoCleanRuns() async throws {
         let world = try await AutoWorld.make(enabledDaysAgo: 8)
         defer { world.remove() }
         await world.app.refresh()
@@ -38,16 +38,16 @@ struct AutoModeScheduleTests {
 
         var outcomes: [RemovalOutcome] = []
         var reason = ""
-        world.autoMode.afterPlanning = {
+        world.autoMode.beforeCategories = {
             reason = world.app.busySentence
             outcomes = await worktrees.confirmRemoval(confirmation)
         }
         await world.autoMode.runNow()
 
-        #expect(reason == "Auto mode is running.")
-        #expect(outcomes.map(\.error) == ["Auto mode is running"])
+        #expect(reason == "Auto clean is running.")
+        #expect(outcomes.map(\.error) == ["Auto clean is running"])
         #expect(try world.exists("atlas-review"), "the manual removal was refused")
-        #expect(try world.removedNames() == ["atlas-archive"], "the auto run went on")
+        #expect(try world.removedNames() == ["Gone-aaa", "Gone-bbb"], "the auto run went on")
         #expect(!world.app.isAutoRunning && !world.app.isCleaningUp)
         #expect(world.app.busyReason == "another cleanup is still running")
     }
@@ -76,7 +76,7 @@ struct AutoModeScheduleTests {
         #expect(AutoSchedule.checkInterval == 3_600 && AutoSchedule.checkTolerance == 600, "checked hourly")
     }
 
-    @Test func theLaunchAndWakeChecksRunAutoMode() async throws {
+    @Test func theLaunchAndWakeChecksRunIt() async throws {
         let world = try await AutoWorld.make(enabledDaysAgo: 1)
         defer { world.remove() }
         let center = NotificationCenter()
@@ -103,12 +103,11 @@ struct AutoModeScheduleTests {
         #expect(try world.saved().lastAutoRun?.date == first, "woke within a day: no run")
 
         world.clock.advance(by: 86_400)
-        let scans = world.app.scanCount
         wait.value = Gate()
         center.post(name: wake, object: nil)
         #expect(await eventually { scheduler.wakeChecksBegun == 2 })
         #expect(await eventually { delays.value.count == 2 }, "the check is waiting")
-        #expect(!world.autoMode.isRunning && world.app.scanCount == scans, "not right at the wake: it waits a while first")
+        #expect(try !world.autoMode.isRunning && world.saved().lastAutoRun?.date == first, "not right at the wake: it waits a while first")
         #expect(delays.value == [AutoSchedule.wakeDelay, AutoSchedule.wakeDelay], "and waits the app's delay")
         await wait.value.open()
         await scheduler.wakeCheck?.value
@@ -122,24 +121,24 @@ struct AutoModeScheduleTests {
         defer { world.remove() }
         let overview = world.models.overview
         #expect(overview.autoClean.title == "Auto clean is off")
-        #expect(overview.autoClean.detail == "Removes finished worktrees once a day, and can clean caches and build folders too.")
+        #expect(overview.autoClean.detail == "Once a day, it can clean tool caches, old build data and dependency folders of idle projects.")
         #expect(overview.autoClean.buttonTitle == "Turn on…")
 
-        await world.autoMode.enable()
+        await world.autoMode.enable(.derivedData)
         let end = world.clock.now.addingTimeInterval(7 * 86_400).formatted(.dateTime.day().month(.abbreviated))
         #expect(overview.autoClean.title == "Auto clean is report-only until \(end)")
-        #expect(overview.autoClean.detail == "It lists what it would remove and deletes nothing yet. Last run: never.")
+        #expect(overview.autoClean.detail == "Covers Xcode DerivedData. It lists what it would clean and deletes nothing yet. Last run: never.")
         #expect(overview.autoClean.buttonTitle == "Settings…")
 
         await world.autoMode.runNow()
         let ran = world.clock.now.formatted(date: .abbreviated, time: .shortened)
-        #expect(overview.autoClean.detail.contains("Last run: \(ran), report only: would remove 1 worktree"),
+        #expect(overview.autoClean.detail.contains("Last run: \(ran), Xcode DerivedData: report only, would clean 2 DerivedData folders"),
                 "\(overview.autoClean.detail)")
 
         world.clock.advance(by: 8 * 86_400)
         #expect(overview.autoClean.title.hasPrefix("Auto clean is on, next run "), "\(overview.autoClean.title)")
-        #expect(overview.autoClean.detail.hasPrefix("Last run: \(ran)"))
-        #expect(world.autoMode.reportOnlyText == nil)
+        #expect(overview.autoClean.detail.hasPrefix("Covers Xcode DerivedData. Last run: \(ran)"))
+        #expect(world.autoMode.reportOnlyText(.derivedData) == nil)
     }
 
     @Test func theNextRunIsSaidInPlainWords() {

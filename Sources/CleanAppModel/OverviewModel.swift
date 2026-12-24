@@ -63,15 +63,17 @@ public final class OverviewModel {
         return "\(DisplayText.bytes(free)) free of \(FreeSpaceText.label(total))"
     }
 
-    /// "Bonsai can free about 140.2 GB"; "Nothing to clean right now" when every part is known and empty.
+    /// "Bonsai can free about 140.2 GB", "Bonsai can free up to 12.7 GB in Docker" when only Docker has something;
+    /// "Nothing to clean right now" when every part is known and empty.
     public var canFreeText: String {
         let summary = summary
         if summary.totalBytes > 0 { return "Bonsai can free about \(DisplayText.bytes(summary.totalBytes))" }
+        if summary.upToBytes > 0 { return "Bonsai can free up to \(DisplayText.bytes(summary.upToBytes)) in Docker" }
         return summary.pendingParts.isEmpty ? "Nothing to clean right now" : "Looking for space to free…"
     }
 
     /// The headline's right side is green only when there is something to free.
-    public var canFreeSomething: Bool { summary.totalBytes > 0 }
+    public var canFreeSomething: Bool { summary.hasSomethingToFree }
 
     /// How the bar and the headline are colored: the menu bar's rule.
     public var level: MenuBarModel.Level {
@@ -100,7 +102,10 @@ public final class OverviewModel {
     private func card(_ category: OverviewCategory, in summary: ReclaimSummary) -> OverviewCard? {
         let bytes = summary.bytes(category.parts)
         guard bytes > 0 else { return nil }
-        return OverviewCard(category: category, bytes: bytes, detail: detail(category, summary))
+        return OverviewCard(
+            category: category, bytes: bytes, upToBytes: summary.bytes(category.parts.filter(\.isUpperBound)),
+            detail: detail(category, summary)
+        )
     }
 
     private func detail(_ category: OverviewCategory, _ summary: ReclaimSummary) -> String {

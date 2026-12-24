@@ -12,54 +12,13 @@ struct NotificationContentTests {
 
     // MARK: - Auto-run notification
 
-    @Test func reportOnly() throws {
-        var summary = AutoRunSummary(date: date, reportOnly: true, plannedCount: 3, estimatedBytes: 3 * gib / 2)
-        var content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Auto mode (report only): would remove 3 worktrees, about 1.5 GB. Nothing was deleted.")
-        #expect(content.title == "Bonsai" && content.opens == .overview && content.identifier == "auto-run")
-
-        summary.plannedCount = 1
-        summary.notifiedCount = 2
-        content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Auto mode (report only): would remove 1 worktree, about 1.5 GB. "
-            + "2 idle worktrees have local work. Nothing was deleted.")
-
-        summary.plannedCount = 0
-        summary.notifiedCount = 1
-        content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Auto mode (report only): nothing to remove. 1 idle worktree has local work. Nothing was deleted.")
+    @Test func nothingFoundPostsNothing() {
+        #expect(NotificationContent.autoRun(AutoRunSummary(date: date)) == nil)
     }
 
-    @Test func normalRun() throws {
-        var summary = AutoRunSummary(date: date, reportOnly: false, removedCount: 2, freedBytes: 512 * 1024 * 1024)
-        var content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Removed 2 worktrees, freed 512.0 MB.")
-        #expect(content.opens == .recentlyRemoved)
-
-        summary.notifiedCount = 1
-        #expect(NotificationContent.autoRun(summary)?.body == "Removed 2 worktrees, freed 512.0 MB. 1 idle worktree has local work.")
-        summary.notifiedCount = 4
-        #expect(NotificationContent.autoRun(summary)?.body == "Removed 2 worktrees, freed 512.0 MB. 4 idle worktrees have local work.")
-
-        summary = AutoRunSummary(date: date, reportOnly: false, removedCount: 1, freedBytes: gib,
-                                 failures: ["/a: git refused"], refused: ["/b: changed", "/c: changed"])
-        content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Removed 1 worktree, freed 1.0 GB. 2 worktrees were left alone after a last check. "
-            + "1 worktree could not be removed.")
-
-        summary = AutoRunSummary(date: date, reportOnly: false, refused: ["/b: changed"])
-        #expect(NotificationContent.autoRun(summary)?.body == "Auto mode removed nothing. 1 worktree was left alone after a last check.")
-    }
-
-    @Test func nothingToRemoveAndNothingToReportPostsNothing() {
-        #expect(NotificationContent.autoRun(AutoRunSummary(date: date, reportOnly: true)) == nil)
-        #expect(NotificationContent.autoRun(AutoRunSummary(date: date, reportOnly: false)) == nil)
-    }
-
-    /// The always-safe categories in the auto-run notification: what the report-only ones would clean, what the others
-    /// cleaned, after the worktrees' sentence; nothing at all when none found anything.
+    /// What the report-only categories would clean and what the others cleaned; nothing at all when none found anything.
     @Test func theCategoriesSayWhatTheyWouldCleanOrCleaned() throws {
-        var summary = AutoRunSummary(date: date, reportOnly: false, worktreesIncluded: false, categories: [
+        var summary = AutoRunSummary(date: date, categories: [
             AutoCleanRun(category: .toolCaches, reportOnly: true, plannedCount: 14, estimatedBytes: 3 * gib),
             AutoCleanRun(category: .derivedData, reportOnly: true, plannedCount: 1, estimatedBytes: gib / 2),
         ])
@@ -68,17 +27,17 @@ struct NotificationContentTests {
             + "and 1 DerivedData folder (about \(ByteFormatting.string(gib / 2))). Nothing was deleted.")
         #expect(content.opens == .overview && content.identifier == "auto-run")
 
-        summary = AutoRunSummary(date: date, reportOnly: false, removedCount: 2, freedBytes: gib, categories: [
+        summary = AutoRunSummary(date: date, categories: [
             AutoCleanRun(category: .projectFolders, reportOnly: false, plannedCount: 3, cleanedCount: 3, freedBytes: gib),
             AutoCleanRun(category: .toolCaches, reportOnly: false, plannedCount: 2, cleanedCount: 1, freedBytes: gib / 4,
                          leftAlone: ["npm: in use"]),
         ])
         content = try #require(NotificationContent.autoRun(summary))
-        #expect(content.body == "Removed 2 worktrees, freed 1.0 GB. Auto clean cleaned the dependency folders of 3 projects "
+        #expect(content.body == "Auto clean cleaned the dependency folders of 3 projects "
             + "and 1 tool cache, freed \(ByteFormatting.string(gib + gib / 4)). 1 item was left alone after a last check.")
         #expect(content.opens == .recentlyRemoved)
 
-        summary = AutoRunSummary(date: date, reportOnly: false, worktreesIncluded: false, categories: [
+        summary = AutoRunSummary(date: date, categories: [
             AutoCleanRun(category: .derivedData, reportOnly: false),
         ])
         #expect(NotificationContent.autoRun(summary) == nil, "nothing found: nothing to say")
@@ -97,6 +56,14 @@ struct NotificationContentTests {
         let reviewOnly = NotificationContent.lowSpace(freeBytes: 3 * gib, warningGB: 10, volumeName: nil, safeBytes: 0,
                                                       canFreeBytes: 5 * gib)
         #expect(reviewOnly.actions.map(\.kind) == [.review])
+        // Docker's number is an upper bound: never added to the total, and said as one when it is all there is.
+        let withDocker = NotificationContent.lowSpace(freeBytes: 3 * gib, warningGB: 10, volumeName: nil, safeBytes: 0,
+                                                      canFreeBytes: 5 * gib, upToBytes: 40 * gib)
+        #expect(withDocker.body == reviewOnly.body)
+        let onlyDocker = NotificationContent.lowSpace(freeBytes: 3 * gib, warningGB: 10, volumeName: nil, safeBytes: 0,
+                                                      canFreeBytes: 0, upToBytes: 40 * gib)
+        #expect(onlyDocker.actions.map(\.kind) == [.review])
+        #expect(onlyDocker.body.hasSuffix("Bonsai can free up to \(DisplayText.bytes(40 * gib)) in Docker."))
         let none = NotificationContent.lowSpace(freeBytes: 3 * gib, warningGB: 10, volumeName: nil, safeBytes: 0, canFreeBytes: 0)
         #expect(none.actions.isEmpty && none.body.hasSuffix("Open Bonsai to see what can be removed."))
 
@@ -211,6 +178,35 @@ struct NotificationContentTests {
         await model.refresh()
         #expect(notifier.posted.count == 2, "again a day later")
         #expect(try store.load().lowSpaceNotifiedAt == clock.now)
+    }
+
+    /// The warning asks for the permission itself, and only when it has something to say: whoever never turned auto clean
+    /// on gets it too, and nobody is asked while there is plenty of space.
+    @Test func theLowSpaceWarningAsksForPermissionWhenItHasSomethingToSay() async throws {
+        let clock = TestClock(date)
+        let (fixture, model, notifier) = try menuBar(free: 300 * gib, clock: clock)
+        defer { fixture.remove() }
+        let measured = Box(0)
+        model.lowSpaceSizes = {
+            measured.value += 1
+            return (safe: 0, total: 0, upTo: 0)
+        }
+        await model.refresh()
+        #expect(notifier.authorizationRequests == 0, "plenty of space: not asked")
+
+        let low = 3 * gib
+        model.app.disk.read = { _ in DiskSpaceModel.Reading(free: low, total: nil, name: "Macintosh HD") }
+        notifier.allowed = false
+        await model.refresh()
+        #expect(notifier.authorizationRequests == 1)
+        #expect(notifier.posted.isEmpty && measured.value == 0, "not allowed: nothing is measured for a warning nobody sees")
+        #expect(try SettingsStore(environment: model.app.environment).load().lowSpaceNotifiedAt == nil)
+
+        notifier.allowed = true
+        await model.refresh()
+        #expect(notifier.posted.map(\.identifier) == ["low-space"] && measured.value == 1, "allowed later: the next check warns")
+        await model.refresh()
+        #expect(notifier.authorizationRequests == 2, "not asked again within the day")
     }
 
     @Test func anUnreadableSettingsFileMeansNoLowSpaceNotification() async throws {
