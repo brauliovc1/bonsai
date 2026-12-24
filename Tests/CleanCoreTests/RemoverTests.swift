@@ -25,7 +25,7 @@ struct RemoverTests {
         try world.fixture.write(String(repeating: "x", count: 200_000), to: "node_modules/big/blob.js", in: wt)
         let worktree = try await world.worktree(wt)
 
-        let result = try await remover(world).remove(worktree, mode: .manual, estimatedBytes: 4096)
+        let result = try await remover(world).remove(worktree, estimatedBytes: 4096)
         #expect(!FileManager.default.fileExists(atPath: wt.path))
         #expect(await branchExists("done", world))
         #expect(result.logged && result.warnings.isEmpty, "\(result.warnings)")
@@ -42,6 +42,30 @@ struct RemoverTests {
         #expect(entry.restoredAt == nil)
     }
 
+    /// The space it freed is the volume's free space after minus before, read outside the worktree: inside it there is
+    /// nothing left to ask once git is done, which is how every removal came to say 0 bytes.
+    @Test func theFreedSpaceIsMeasuredAndLogged() async throws {
+        let world = try await SafetyWorld.make()
+        defer { world.remove() }
+        var remover = remover(world)
+        remover.freeSpace = ScriptedFreeSpace([1_000_000, 4_500_000]).probe
+        let measured = try await remover.remove(try await world.worktree(try await world.sibling("one")), estimatedBytes: 4096)
+        #expect(measured.entry.freedBytes == 3_500_000)
+
+        // Less space after than before: something else wrote meanwhile; never a negative number.
+        remover.freeSpace = ScriptedFreeSpace([4_500_000, 1_000_000]).probe
+        let other = try await remover.remove(try await world.worktree(try await world.sibling("two")), estimatedBytes: 4096)
+        #expect(other.entry.freedBytes == 0)
+        #expect(try log(world).entries().map(\.freedBytes) == [3_500_000, 0])
+
+        // The real one asks the folder the worktree was in, which is still there afterwards.
+        let gone = try await world.sibling("three")
+        remover.freeSpace = nil
+        _ = try await remover.remove(try await world.worktree(gone), estimatedBytes: 4096)
+        #expect(FreeSpaceProbe.volume(containing: gone).availableBytes() == nil, "asking the removed folder gets no answer")
+        #expect(FreeSpaceProbe.volume(containing: gone.deletingLastPathComponent()).availableBytes() != nil)
+    }
+
     @Test func stateChangedSinceTheScanIsRefused() async throws {
         let world = try await SafetyWorld.make()
         defer { world.remove() }
@@ -52,9 +76,9 @@ struct RemoverTests {
 
         try world.fixture.write("new work\n", to: "draft.md", in: wt)
         await #expect {
-            try await remover(world).remove(worktree, mode: .manual, estimatedBytes: nil)
+            try await remover(world).remove(worktree, estimatedBytes: nil)
         } throws: { error in
-            guard case RemovalError.refused(.manual, let report) = error else { return false }
+            guard case RemovalError.refused(let report) = error else { return false }
             return report.blockers == [.uncommitted(count: 1)]
         }
         #expect(FileManager.default.fileExists(atPath: wt.appending(path: "draft.md").path))
@@ -72,7 +96,7 @@ struct RemoverTests {
         remover.beforeGitRemove = { _ = try? fixture.write("late\n", to: "late.txt", in: wt) }
 
         await #expect {
-            try await remover.remove(worktree, mode: .manual, estimatedBytes: nil)
+            try await remover.remove(worktree, estimatedBytes: nil)
         } throws: { error in
             guard case RemovalError.gitFailed(let stderr) = error else { return false }
             return stderr.contains("modified or untracked files")
@@ -89,11 +113,7 @@ struct RemoverTests {
         let worktree = try await world.worktree(wt)
         let remover = remover(world, clockOffset: 40 * 86_400)
 
-        for mode in [RemovalMode.manual, .auto] {
-            await #expect(throws: RemovalError.self) {
-                try await remover.remove(worktree, mode: mode, estimatedBytes: nil)
-            }
-        }
+        await #expect(throws: RemovalError.self) { try await remover.remove(worktree, estimatedBytes: nil) }
         #expect(FileManager.default.fileExists(atPath: wt.appending(path: "README.md").path))
 
         // Locked after the re-check: git refuses on its own.
@@ -103,7 +123,7 @@ struct RemoverTests {
         let repo = world.repo
         lateLock.beforeGitRemove = { try? await fixture.lock(racy, in: repo) }
         await #expect {
-            try await lateLock.remove(try await world.worktree(racy), mode: .manual, estimatedBytes: nil)
+            try await lateLock.remove(try await world.worktree(racy), estimatedBytes: nil)
         } throws: { error in
             if case RemovalError.gitFailed = error { return true }
             return false
@@ -112,41 +132,18 @@ struct RemoverTests {
         #expect(try log(world).entries().isEmpty)
     }
 
-    @Test func autoModeRechecksEveryAutoRule() async throws {
-        let world = try await SafetyWorld.make()
-        defer { world.remove() }
-        let recent = try await world.sibling("recent")
-        let env = try await world.sibling("env")
-        try world.fixture.write("A=1\n", to: ".env", in: env)
-
-        // Idle 0 days with the real clock: auto refuses, manual would not.
-        await #expect(throws: RemovalError.self) {
-            try await remover(world).remove(try await world.worktree(recent), mode: .auto, estimatedBytes: nil)
-        }
-        // Idle 40 days but an ignored user file: auto refuses.
-        let later = remover(world, clockOffset: 40 * 86_400)
-        await #expect(throws: RemovalError.self) {
-            try await later.remove(try await world.worktree(env), mode: .auto, estimatedBytes: nil)
-        }
-        #expect(FileManager.default.fileExists(atPath: env.appending(path: ".env").path))
-
-        let result = try await later.remove(try await world.worktree(recent), mode: .auto, estimatedBytes: nil)
-        #expect(result.entry.mode == .auto)
-        #expect(!FileManager.default.fileExists(atPath: recent.path))
-    }
-
     @Test func mainCheckoutAndUnknownPathsAreRefused() async throws {
         let world = try await SafetyWorld.make()
         defer { world.remove() }
         let main = try await world.worktree(world.repo)
         await #expect(throws: RemovalError.self) {
-            try await remover(world).remove(main, mode: .manual, estimatedBytes: nil)
+            try await remover(world).remove(main, estimatedBytes: nil)
         }
         var stranger = main
         stranger.path = world.fixture.url.appending(path: "not-a-worktree").path
         stranger.isMain = false
         await #expect {
-            try await remover(world).remove(stranger, mode: .manual, estimatedBytes: nil)
+            try await remover(world).remove(stranger, estimatedBytes: nil)
         } throws: { error in
             if case RemovalError.notRegistered = error { return true }
             return false
@@ -166,9 +163,9 @@ struct RemoverTests {
         remover.afterInspection = { try? shell.start(in: wt) }
 
         await #expect {
-            try await remover.remove(worktree, mode: .manual, estimatedBytes: nil)
+            try await remover.remove(worktree, estimatedBytes: nil)
         } throws: { error in
-            guard case RemovalError.refused(.manual, let report) = error else { return false }
+            guard case RemovalError.refused(let report) = error else { return false }
             return report.status == .inUse
         }
         #expect(FileManager.default.fileExists(atPath: wt.appending(path: "README.md").path))
@@ -192,9 +189,9 @@ struct RemoverTests {
         #expect(try await world.check(outer).manualAllowed)
 
         await #expect {
-            try await remover(world).remove(worktree, mode: .manual, estimatedBytes: nil, knownWorktrees: known)
+            try await remover(world).remove(worktree, estimatedBytes: nil, knownWorktrees: known)
         } throws: { error in
-            guard case RemovalError.refused(.manual, let report) = error else { return false }
+            guard case RemovalError.refused(let report) = error else { return false }
             return report.blockers == [.nestedCheckouts(["node_modules/cache/inner"])]
         }
         #expect(FileManager.default.fileExists(atPath: outer.appending(path: "README.md").path))

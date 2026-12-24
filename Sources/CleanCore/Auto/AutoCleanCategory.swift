@@ -1,6 +1,6 @@
 import Foundation
 
-/// The always-safe things auto clean can take care of besides worktrees: what each one deletes comes back by itself
+/// The always-safe things auto clean can take care of: what each one deletes comes back by itself
 /// (a reinstall, a download, a rebuild), and nothing in them is the user's work. Docker, simulators and worktrees are
 /// never among them.
 public enum AutoCleanCategory: String, CaseIterable, Codable, Sendable, Hashable, Identifiable {
@@ -32,7 +32,7 @@ public enum AutoCleanCategory: String, CaseIterable, Codable, Sendable, Hashable
     }
 }
 
-/// When auto clean was turned on for each always-safe category; nil: off. Like worktree auto mode, each one only
+/// When auto clean was turned on for each always-safe category; nil: off. Each one only
 /// reports for `Settings.reportOnlyDays` after it is turned on, and turning it off and on again starts that week again.
 ///
 /// Every key is optional when decoding, and keys this version doesn't know are ignored.
@@ -70,7 +70,7 @@ public struct AutoCleanSwitches: Sendable, Codable, Equatable {
     }
 }
 
-/// What one always-safe category did in an auto-mode run, kept in `AutoRunSummary`.
+/// What one always-safe category did in an auto clean run, kept in `AutoRunSummary`.
 public struct AutoCleanRun: Sendable, Codable, Equatable {
     public var category: AutoCleanCategory
     /// Inside the category's report-only week: nothing was deleted.

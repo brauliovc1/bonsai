@@ -82,7 +82,7 @@ public enum SafetyReason: Sendable, Hashable, Codable {
             let names = processes.map(\.description).joined(separator: ", ")
             return "A running process has its working folder inside: \(names)."
         case .inUseUnknown:
-            return "Running processes could not be checked (lsof unavailable), so auto mode leaves it alone."
+            return "Running processes could not be checked (lsof unavailable)."
         case .uncommitted(let count):
             return "\(count) uncommitted or untracked \(count == 1 ? "file" : "files") would be lost."
         case .hiddenLocalEdits(let paths):
@@ -124,13 +124,13 @@ public enum SafetyReason: Sendable, Hashable, Codable {
         case .recentlyActive(let days):
             return "Last activity was \(days) \(days == 1 ? "day" : "days") ago, more recently than the idle threshold."
         case .idleUnknown:
-            return "When it was last used could not be worked out, so auto mode leaves it alone."
+            return "When it was last used could not be worked out."
         case .gitError(let message):
             return "git failed: \(message)"
         case .staleRecord(let leadsTo):
             return "This record belongs to another repo's folder: the folder's .git file leads to \(leadsTo), "
                 + "not to a record of this repo, so everything read there would describe someone else's "
-                + "worktree. It is left alone, by hand and in auto mode."
+                + "worktree. It is left alone."
         }
     }
 
@@ -150,7 +150,7 @@ public enum SafetyReason: Sendable, Hashable, Codable {
         }
     }
 
-    /// The worktree holds work that exists nowhere else; auto mode notifies instead of removing.
+    /// The worktree holds work that exists nowhere else.
     public var isLocalWork: Bool {
         switch self {
         case .uncommitted, .hiddenLocalEdits, .operationInProgress, .localOnlyCommits, .reflogOnlyCommits, .stash,

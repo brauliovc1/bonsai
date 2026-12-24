@@ -42,7 +42,8 @@ struct CodingToolUsageModelTests {
         #expect(!model.hasNoData)
         #expect(model.warnings.isEmpty)
         #expect(model.lastScanAt != nil)
-        #expect(model.note == "Bonsai only reads these folders and never deletes Codex's data. Where to clean each part is below.")
+        #expect(model.note == "Bonsai only reads these folders, except that you can move old temporary folders to the Trash. "
+            + "Where to clean each part is below.")
         #expect(model.subtitle == "Where Codex's temporary files, sessions, worktrees and app data take space on this Mac.")
     }
 

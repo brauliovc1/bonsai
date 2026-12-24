@@ -45,12 +45,30 @@ final class FakeToolchain: @unchecked Sendable {
         }
         """
 
+    /// One of the scripted docker's volumes. `isInUse`: a container uses it, so it isn't listed as dangling and `rm`
+    /// refuses it.
+    struct Volume: Sendable {
+        var name: String
+        var size = "1MB"
+        var createdAt = "2026-09-13T21:00:37Z"
+        var isInUse = false
+
+        /// 64 hexadecimal digits, as Docker names an unnamed one.
+        static func unnamed(_ digit: String, size: String = "1MB", createdAt: String = "2026-09-13T21:00:37Z") -> Volume {
+            Volume(name: String(repeating: digit, count: 64), size: size, createdAt: createdAt)
+        }
+    }
+
     private struct State {
         var dockerRunning = true
         var daemonOS = "Docker Desktop"
         var unavailable: [(udid: String, name: String, bytes: Int)] = [
             ("BBBB", "iPhone 15", 123_456), ("CCCC", "iPad Air", 200_000),
         ]
+        /// Docker's volumes; `rm` takes them out.
+        var volumes: [Volume] = []
+        /// stderr of a failing `docker system df -v`; nil = it works.
+        var volumeSizesFailure: String?
         var customDerivedDataLocation: String?
         /// stderr of a failing `docker system df`; nil = it works.
         var dfFailure: String?
@@ -76,7 +94,18 @@ final class FakeToolchain: @unchecked Sendable {
     var deleteCalls: [ScriptedCommandRunner.Call] {
         calls.filter { $0.arguments == ["simctl", "delete", "unavailable"] }
     }
-    var changingCalls: [ScriptedCommandRunner.Call] { pruneCalls + deleteCalls }
+    var volumeRemoveCalls: [ScriptedCommandRunner.Call] { calls.filter { $0.arguments.starts(with: ["volume", "rm"]) } }
+    var changingCalls: [ScriptedCommandRunner.Call] { pruneCalls + deleteCalls + volumeRemoveCalls }
+
+    var volumes: [Volume] {
+        get { lock.withLock { state.volumes } }
+        set { lock.withLock { state.volumes = newValue } }
+    }
+
+    var volumeSizesFailure: String? {
+        get { lock.withLock { state.volumeSizesFailure } }
+        set { lock.withLock { state.volumeSizesFailure = newValue } }
+    }
 
     var dockerRunning: Bool {
         get { lock.withLock { state.dockerRunning } }
@@ -119,9 +148,41 @@ final class FakeToolchain: @unchecked Sendable {
         set { scripted!.hold = newValue }
     }
 
+    /// The `docker volume …` commands and `docker system df -v`; nil for any other.
+    private func answerVolumes(_ call: ScriptedCommandRunner.Call, _ state: State) -> ProcessResult? {
+        guard call.executable == Self.docker else { return nil }
+        func lines(_ volumes: [Volume], _ line: (Volume) -> String) -> ProcessResult {
+            ScriptedCommandRunner.result(stdout: volumes.map(line).map { $0 + "\n" }.joined())
+        }
+        let names = Array(call.arguments.drop { $0.utf8.count != 64 })
+        switch call.arguments.prefix(3) {
+        case ["volume", "ls", "--filter"]:
+            return lines(state.volumes.filter { !$0.isInUse }) { #"{"Driver":"local","Labels":"","Name":"\#($0.name)"}"# }
+        case ["volume", "inspect", "--format"]:
+            return lines(state.volumes.filter { names.contains($0.name) }) {
+                #"{"CreatedAt":"\#($0.createdAt)","Driver":"local","Labels":null,"Name":"\#($0.name)"}"#
+            }
+        case ["system", "df", "-v"]:
+            if let failure = state.volumeSizesFailure { return ScriptedCommandRunner.result(exitCode: 1, stderr: failure) }
+            let entries = state.volumes.map { #"{"Links":"0","Name":"\#($0.name)","Size":"\#($0.size)"}"# }
+            return ScriptedCommandRunner.result(stdout: "[\(entries.joined(separator: ","))]\n")
+        case let start where start.prefix(2) == ["volume", "rm"]:
+            let gone = state.volumes.filter { names.contains($0.name) && !$0.isInUse }.map(\.name)
+            lock.withLock { self.state.volumes.removeAll { gone.contains($0.name) } }
+            let refused = names.filter { !gone.contains($0) }
+            return ScriptedCommandRunner.result(
+                exitCode: refused.isEmpty ? 0 : 1, stdout: gone.map { $0 + "\n" }.joined(),
+                stderr: refused.map { "Error response from daemon: remove \($0): volume is in use\n" }.joined()
+            )
+        default:
+            return nil
+        }
+    }
+
     private func answer(_ call: ScriptedCommandRunner.Call) throws -> ProcessResult {
         let state = lock.withLock { self.state }
         state.onCall?(call)
+        if let volumes = answerVolumes(call, state) { return volumes }
         switch (call.executable, call.arguments) {
         case (Self.docker, ["info", "--format", "{{.ServerVersion}}"]):
             return state.dockerRunning

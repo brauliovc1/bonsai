@@ -46,7 +46,7 @@ struct LocksAndTimeoutsTests {
         var store = SettingsStore(directory: directory.url)
         #expect(store.lockTimeout == .seconds(5))
         store.lockTimeout = TestWait.limit
-        try store.save(Settings(autoEnabled: true))
+        try store.save(Settings(lowSpaceWarningGB: 20))
 
         let held = try #require(try FileLock.tryLock(store.lockURL))
         let updating = DispatchSemaphore(value: 0), updated = DispatchSemaphore(value: 0)
@@ -55,7 +55,7 @@ struct LocksAndTimeoutsTests {
         update.start { [store] in
             updating.signal()
             do {
-                try store.update { $0.lastAutoRun = AutoRunSummary(date: Date(), reportOnly: false) }
+                try store.update { $0.lastAutoRun = AutoRunSummary(date: Date()) }
             } catch {
                 failure.change { $0 = "\(error)" }
             }
@@ -64,12 +64,12 @@ struct LocksAndTimeoutsTests {
         #expect(updating.wait(timeout: TestWait.deadline) == .success, "the update didn't start within \(TestWait.limit)")
         #expect(updated.wait(timeout: .now() + 0.5) == .timedOut, "the update waits for the lock")
         // What the other process changes while it holds the lock is kept by the waiting update.
-        try store.save(Settings(autoEnabled: false))
+        try store.save(Settings(lowSpaceWarningGB: 30))
         held.release()
         #expect(update.join(timeout: TestWait.limit), "the update didn't finish within \(TestWait.limit) once the lock was free")
         #expect(failure.value == nil)
         let saved = try store.load()
-        #expect(saved.autoEnabled == false && saved.lastAutoRun != nil)
+        #expect(saved.lowSpaceWarningGB == 30 && saved.lastAutoRun != nil)
     }
 
     /// The watchdog sleeps on the clock it is given: on one that never moves, a 50 ms timeout never fires.
@@ -109,27 +109,11 @@ struct LocksAndTimeoutsTests {
         remover.removeTimeout = .seconds(2)
 
         await #expect {
-            _ = try await remover.remove(worktree, mode: .manual, estimatedBytes: nil)
+            _ = try await remover.remove(worktree, estimatedBytes: nil)
         } throws: { error in
             guard case RemovalError.interrupted = error else { return false }
             return "\(error)" == "interrupted; the folder may be partly removed"
         }
-        #expect(!FileManager.default.fileExists(atPath: RemovalLog(environment: environment).fileURL.path))
-    }
-
-    @Test func aStopFromTheLastCheckThrowsBeforeGit() async throws {
-        let world = try await SafetyWorld.make()
-        defer { world.remove() }
-        let path = try await world.sibling("idle")
-        let environment = world.fixture.environment(clockOffset: 40 * 86_400)
-        let worktree = try await world.worktree(path)
-        let settings = Settings(autoEnabled: true, autoEnabledAt: Date.distantPast)
-
-        await #expect(throws: RemovalError.self) {
-            _ = try await Remover(git: world.fixture.git, settings: settings, environment: environment)
-                .remove(worktree, mode: .auto, estimatedBytes: nil, stillAllowed: { .turnedOff })
-        }
-        #expect(FileManager.default.fileExists(atPath: path.path))
         #expect(!FileManager.default.fileExists(atPath: RemovalLog(environment: environment).fileURL.path))
     }
 }

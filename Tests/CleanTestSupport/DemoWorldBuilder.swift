@@ -27,7 +27,7 @@ struct DemoWorldBuilder {
         // atlas: the plain cases.
         let archive = try await pushedSibling(of: atlas, "archive", days: 45)
         items.append(.init(
-            url: archive, repo: atlas, purpose: "clean, pushed, 45 days idle", idleDays: 45, status: "AUTO-READY"
+            url: archive, repo: atlas, purpose: "clean, pushed, 45 days idle", idleDays: 45, status: "READY"
         ))
         let review = try await pushedSibling(of: atlas, "review", days: 10)
         items.append(.init(

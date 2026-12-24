@@ -79,7 +79,7 @@ struct PathEncodingTests {
         #expect(try await world.check(URL(fileURLWithPath: composed)).manualAllowed)
 
         let remover = Remover(git: world.fixture.git, settings: Settings(), environment: world.fixture.environment())
-        let result = try await remover.remove(worktree, mode: .manual, estimatedBytes: nil)
+        let result = try await remover.remove(worktree, estimatedBytes: nil)
         #expect(result.warnings.isEmpty, "\(result.warnings)")
         #expect(!FileManager.default.fileExists(atPath: composed))
         #expect(Array(result.entry.path.utf8) == Array(registered.path.utf8))
@@ -98,7 +98,7 @@ struct PathEncodingTests {
         let worktree = try await world.worktree(URL(fileURLWithPath: decomposed))
         #expect(worktree.path.utf8.reversed().starts(with: " cafe\u{301}".utf8.reversed()), "registered decomposed")
         let remover = Remover(git: world.fixture.git, settings: Settings(), environment: world.fixture.environment())
-        _ = try await remover.remove(worktree, mode: .manual, estimatedBytes: nil)
+        _ = try await remover.remove(worktree, estimatedBytes: nil)
         #expect(!FileManager.default.fileExists(atPath: decomposed))
     }
 

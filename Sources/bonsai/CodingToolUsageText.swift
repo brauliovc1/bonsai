@@ -12,7 +12,7 @@ struct CodingToolUsageText {
         guard report.hasData else {
             return "No \(name) data on this Mac: looked in \(folderList(withSizes: false))."
         }
-        var lines = ["\(name) data: \(ByteFormatting.string(report.totalBytes)) in total. Bonsai only reads these folders.", ""]
+        var lines = ["\(name) data: \(ByteFormatting.string(report.totalBytes)) in total. This only reads the folders.", ""]
 
         let parts = report.parts.filter { $0.bytes > 0 }
         lines += AlignedColumns.lines(
@@ -33,7 +33,8 @@ struct CodingToolUsageText {
         }
 
         if !parts.isEmpty {
-            lines += ["", "Where to clean (Bonsai never deletes \(name)'s data):"]
+            // The app can move Codex's old temporary folders to the Trash; nothing else here is ever deleted.
+            lines += ["", report.tool == .codex ? "Where to clean:" : "Where to clean (Bonsai never deletes \(name)'s data):"]
             lines += parts.map { "  \($0.title): \($0.whereToClean)" }
         }
 

@@ -96,9 +96,12 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The trailing badge: what this screen can free ("56.5 GB"); nil when that is nothing.
+    /// The trailing badge: what this screen can free ("56.5 GB"); nil when that is nothing. With Docker's upper bound in
+    /// it, "≤ 12.7 GB": "Up to" leaves no room for the screen's name.
     public func badge(in summary: ReclaimSummary) -> String? {
         let bytes = summary.bytes(reclaimParts)
-        return bytes > 0 ? DisplayText.bytes(bytes) : nil
+        guard bytes > 0 else { return nil }
+        let isUpTo = summary.bytes(reclaimParts.filter(\.isUpperBound)) > 0
+        return (isUpTo ? "≤ " : "") + DisplayText.bytes(bytes)
     }
 }

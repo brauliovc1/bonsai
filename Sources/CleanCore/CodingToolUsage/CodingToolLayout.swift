@@ -131,7 +131,8 @@ extension CodingToolLayout {
                 Part(
                     id: "tmp", title: "Temporary files", count: .folders(unit: "folder"),
                     claims: [Claim("home", "tmp")], listing: .entries,
-                    whereToClean: "Scratch folders Codex's tasks left behind. Codex has no setting that clears them."
+                    whereToClean: "Folders Codex's tasks left behind. Codex has no setting that clears them; Bonsai's Codex usage "
+                        + "screen moves the old ones you pick to the Trash."
                 ),
                 Part(
                     id: "sessions", title: "Sessions", count: .files(unit: "transcript"),

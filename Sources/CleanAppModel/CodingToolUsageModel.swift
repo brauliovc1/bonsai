@@ -37,7 +37,13 @@ public final class CodingToolUsageModel {
 
     /// Fixed copy of the screen: what Bonsai does with this data.
     public var note: String {
-        "Bonsai only reads these folders and never deletes \(name)'s data. Where to clean each part is below."
+        switch tool {
+        case .codex:
+            "Bonsai only reads these folders, except that you can move old temporary folders to the Trash. Where to clean "
+                + "each part is below."
+        case .cursor:
+            "Bonsai only reads these folders and never deletes \(name)'s data. Where to clean each part is below."
+        }
     }
 
     /// The headline: the total once measured (the screen's empty state says when there is no data).

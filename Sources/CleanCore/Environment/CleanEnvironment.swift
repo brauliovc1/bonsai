@@ -13,7 +13,8 @@ public struct CleanEnvironment: Sendable {
     public var claudeDesktopDirectory: URL
     /// `~/.cursor/worktrees`.
     public var cursorWorktreesDirectory: URL
-    /// `$CODEX_HOME`, else `~/.codex`: Codex's own data (sessions, worktrees, temporary files). Read-only for Bonsai.
+    /// `$CODEX_HOME`, else `~/.codex`: Codex's own data (sessions, worktrees, temporary files). Read-only for Bonsai,
+    /// but for the old folders in `tmp` that a person moves to the Trash (`CodexTempCleaner`).
     public var codexHomeDirectory: URL
     /// `~/Library/Application Support/Codex`: the Codex app's data. Read-only for Bonsai.
     public var codexAppDirectory: URL

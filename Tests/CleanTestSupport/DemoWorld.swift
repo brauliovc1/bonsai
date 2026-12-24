@@ -27,7 +27,7 @@ public struct DemoWorld: Sendable {
         public var purpose: String
         /// Days the idle clock should report; nil when it can't know (the folder is gone).
         public var idleDays: Int?
-        /// The expected `WorktreeStatus.label`: exact for "AUTO-READY" and "SAFE", a prefix otherwise
+        /// The expected `WorktreeStatus.label`: exact for "READY" and "SAFE", a prefix otherwise
         /// ("BLOCKED: uncommitted" matches "BLOCKED: uncommitted (2)").
         public var status: String
         /// Label prefixes that must be among the verdict's notes.
@@ -46,7 +46,7 @@ public struct DemoWorld: Sendable {
         public func mismatch(_ assessment: WorktreeAssessment) -> String? {
             var problems: [String] = []
             let label = assessment.status.label
-            let exact = status == "AUTO-READY" || status == "SAFE"
+            let exact = status == "READY" || status == "SAFE"
             if exact ? label != status : !label.hasPrefix(status) {
                 problems.append("status \(label), expected \(status)")
             }

@@ -13,6 +13,8 @@ public struct Remover: Sendable {
     public var now: @Sendable () -> Date
     /// A fresh process index for the re-check (lsof by default).
     public var captureCwdIndex: @Sendable () async -> ProcessCwdIndex
+    /// Test seam: the free space of the worktree's volume (default: read from the volume).
+    var freeSpace: FreeSpaceProbe?
     /// Test seam: runs after the git and disk checks, before the process index is taken.
     var afterInspection: @Sendable () async -> Void = {}
     /// Test seam: runs after the re-check, right before `git worktree remove`.
@@ -35,18 +37,14 @@ public struct Remover: Sendable {
     /// `expectation`: what the person confirmed. When given, the removal is refused with
     /// `RemovalExpectation.Mismatch` if the fresh state differs from it in any way that matters.
     ///
-    /// `stillAllowed`: asked last, after the re-check and the process index, immediately before git runs
-    /// (auto mode re-reads its rules from disk here). A stop throws `RemovalError.stopped` and nothing is
-    /// touched or logged.
+    /// Only ever for a removal a person asked for: nothing automatic removes a worktree.
     public func remove(
         _ worktree: Worktree,
-        mode: RemovalMode,
         estimatedBytes: Int64?,
         knownWorktrees: [Worktree] = [],
-        expectation: RemovalExpectation? = nil,
-        stillAllowed: (@Sendable () async -> RemovalStop?)? = nil
+        expectation: RemovalExpectation? = nil
     ) async throws -> RemovalResult {
-        let (fresh, siblings) = try await reread(worktree, mode: mode)
+        let (fresh, siblings) = try await reread(worktree)
         // The slow checks first; the process index last, right before git runs, so a process that moved
         // into the folder during the walks is still caught.
         let idle = fresh.isMain || fresh.isBare ? IdleReport.unknown : await assessor.idleClock.report(for: fresh)
@@ -63,17 +61,14 @@ public struct Remover: Sendable {
             let changes = expectation.changes(fresh: fresh, safety: safety, idle: idle)
             guard changes.isEmpty else { throw RemovalExpectation.Mismatch(path: fresh.path, changes: changes) }
         }
-        let allowed = mode == .manual ? safety.manualAllowed : safety.autoEligible
-        guard allowed else { throw RemovalError.refused(mode: mode, report: safety) }
+        guard safety.manualAllowed else { throw RemovalError.refused(safety) }
 
         return try await removeAndLog(
             fresh,
-            mode: mode,
             action: .worktreeRemove,
             safety: safety,
             notes: Self.logNotes(safety),
-            estimatedBytes: estimatedBytes,
-            stillAllowed: stillAllowed
+            estimatedBytes: estimatedBytes
         )
     }
 
@@ -81,17 +76,15 @@ public struct Remover: Sendable {
     /// Called only after a fresh re-check said yes.
     func removeAndLog(
         _ fresh: Worktree,
-        mode: RemovalMode,
         action: RemovalAction,
         safety: SafetyReport,
         notes: [String],
-        estimatedBytes: Int64?,
-        stillAllowed: (@Sendable () async -> RemovalStop?)?
+        estimatedBytes: Int64?
     ) async throws -> RemovalResult {
-        let volumeFolder = fresh.url.deletingLastPathComponent()
-        let freeBefore = Self.availableCapacity(at: volumeFolder)
+        // The folder the worktree is in: the worktree itself is gone when the space is read again.
+        let probe = freeSpace ?? .volume(containing: fresh.url.deletingLastPathComponent())
+        let freeBefore = probe.availableBytes()
 
-        if let stillAllowed, let stop = await stillAllowed() { throw RemovalError.stopped(stop) }
         await beforeGitRemove()
         let (arguments, directory) = Self.removeCommand(for: fresh, force: action == .worktreeRemoveAnyway)
         var removing = git
@@ -115,12 +108,12 @@ public struct Remover: Sendable {
         if let branch = fresh.branch, !(await branchExists(branch, in: fresh.repoURL)) {
             warnings.append("branch \(branch) no longer exists")
         }
-        let freeAfter = Self.availableCapacity(at: volumeFolder)
+        let freeAfter = probe.availableBytes()
         let freed = freeBefore.flatMap { before in freeAfter.map { max(0, $0 - before) } }
 
         var entry = RemovalLogEntry(
             date: now(),
-            mode: mode,
+            mode: .manual,
             action: action,
             repoPath: fresh.repoPath,
             path: fresh.path,
@@ -160,14 +153,14 @@ public struct Remover: Sendable {
     }
 
     /// The worktree's porcelain record as git lists it now, plus the repo's other worktrees.
-    func reread(_ worktree: Worktree, mode: RemovalMode) async throws -> (Worktree, [Worktree]) {
+    func reread(_ worktree: Worktree) async throws -> (Worktree, [Worktree]) {
         let listing: [Worktree]
         do {
             listing = try await WorktreeScanner(git: git, cursorWorktreesDirectory: cursorWorktreesDirectory)
                 .worktrees(in: worktree.repoURL)
         } catch {
             let report = SafetyReport(blockers: [.gitError("\(error)")], notes: [], autoBlockers: [.gitError("\(error)")])
-            throw RemovalError.refused(mode: mode, report: report)
+            throw RemovalError.refused(report)
         }
         guard let fresh = listing.first(where: { CanonicalPath.same($0.url, worktree.url) }) else {
             throw RemovalError.notRegistered(path: worktree.path)
@@ -188,11 +181,6 @@ public struct Remover: Sendable {
             }
             return note.sentence
         }
-    }
-
-    static func availableCapacity(at folder: URL) -> Int64? {
-        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey])
-        return values?.volumeAvailableCapacity.map(Int64.init)
     }
 
     /// True when anything is at `path`, including a dangling symlink.

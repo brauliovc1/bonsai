@@ -35,7 +35,7 @@ struct CleanupParts {
         }
     }
 
-    /// Everything one always-safe category holds now, from a scan made now (auto mode and the notification's Clean,
+    /// Everything one always-safe category holds now, from a scan made now (auto clean and the notification's Clean,
     /// which may run when no screen has looked yet). Project folders need the worktree scan, which the caller makes.
     func lookAtEverything(_ category: AutoCleanCategory) async -> CleanAllReview.Group {
         switch category {

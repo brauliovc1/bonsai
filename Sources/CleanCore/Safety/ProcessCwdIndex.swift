@@ -4,7 +4,7 @@ import Foundation
 ///
 /// lsof only sees processes the user may inspect (not other users' or root's); that is a known limit.
 /// When lsof is missing, fails or times out, the index is unavailable and every worktree gets an
-/// "in use: unknown" reason that keeps auto mode away.
+/// "in use: unknown" reason that needs a look first.
 public struct ProcessCwdIndex: Sendable, Hashable {
     public struct Entry: Sendable, Hashable, Codable, CustomStringConvertible {
         public var pid: Int32

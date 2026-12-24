@@ -4,9 +4,10 @@ import SwiftUI
 /// The Codex usage and Cursor usage screens. Read-only, like Claude usage: they show where the tool's own data takes
 /// space and where each part can be cleaned (in the tool, or in Bonsai's Tool caches and Worktrees screens). The total is
 /// the headline; the parts are tiles, the largest items a card (each with its part and its share as a bar), and where to
-/// clean each part another card. Their only button is Refresh.
+/// clean each part another card. Codex's screen also has the card for its old temporary folders (`CodexTempCard`).
 struct CodingToolUsageView: View {
     let model: CodingToolUsageModel
+    var tempFolders: CodexTempModel?
 
     var body: some View {
         ScrollView {
@@ -33,6 +34,7 @@ struct CodingToolUsageView: View {
                     .frame(maxWidth: .infinity)
                 } else {
                     tiles
+                    if let tempFolders { CodexTempCard(model: tempFolders) }
                     largest
                     whereToClean
                 }
@@ -60,7 +62,10 @@ struct CodingToolUsageView: View {
         .navigationTitle(model.section.title)
         .toolbar {
             ToolbarItem {
-                Button { Task { await model.refresh() } } label: {
+                Button {
+                    Task { await model.refresh() }
+                    if let tempFolders { Task { await tempFolders.refresh() } }
+                } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
                 .help("Measure again")

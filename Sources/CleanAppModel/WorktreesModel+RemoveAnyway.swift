@@ -3,7 +3,7 @@ import Foundation
 
 /// Remove anyway (PLAN §4.8): by hand, for ONE worktree whose blockers are all ones Bonsai can list exactly,
 /// from its details panel or the More menu with that one row selected. The Delete key, Remove…, Remove all N and
-/// a multi-row selection go through `beginRemoval`, which never removes a blocked worktree; auto mode and the
+/// a multi-row selection go through `beginRemoval`, which never removes a blocked worktree; auto clean and the
 /// CLI have no way here at all.
 extension WorktreesModel {
     /// The one selected row Remove anyway is offered for (by the last scan); nil with none or several selected,

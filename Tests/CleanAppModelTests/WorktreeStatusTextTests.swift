@@ -93,7 +93,7 @@ struct WorktreeStatusTextTests {
             #expect(words.text == words.text.prefix(1).uppercased() + words.text.dropFirst() || words.text.first?.isNumber == true,
                     "sentence case: \(words.text)")
             #expect(words.text.uppercased() != words.text, "no all caps: \(words.text)")
-            for term in ["SAFE", "AUTO-READY", "BLOCKED", "light clean", "main checkout", "verdict", "kind"] {
+            for term in ["SAFE", "READY", "auto clean", "BLOCKED", "light clean", "main checkout", "verdict", "kind"] {
                 #expect(!words.text.contains(term), "\(words.text)")
             }
         }
@@ -127,7 +127,7 @@ struct WorktreeStatusTextTests {
             switch status {
             case .autoReady:
                 sample = assessment()
-                expected = StatusWords("Ready · auto clean", .green, symbol: "checkmark.circle.fill")
+                expected = StatusWords("Ready to remove", .green, symbol: "checkmark.circle.fill")
             case .safe:
                 sample = assessment(notes: [.recentlyActive(days: 4)], autoOnly: [.recentlyActive(days: 4)])
                 expected = StatusWords("Ready to remove", .green, symbol: "checkmark.circle")
@@ -162,7 +162,7 @@ struct WorktreeStatusTextTests {
         #expect(WorktreeStatusText.chip(for: unpushed).tone == .green)
         #expect(WorktreeStatusText.notes(for: unpushed) == ["1 commit not pushed", "2 stashes kept", "Claude session"])
         #expect(WorktreeStatusText.explanation(for: unpushed).contains("the branch is kept"))
-        // Package clones and package copies never make an auto-ready worktree orange, nor show next to the chip.
+        // Package clones and package copies never make a ready worktree orange, nor show next to the chip.
         let clones = assessment(notes: [.nestedClones(["vendor/kit"]), .packageCopies([".build/checkouts/kit"])])
         #expect(clones.status == .autoReady && WorktreeStatusText.chip(for: clones).tone == .green)
         #expect(WorktreeStatusText.notes(for: clones).isEmpty)
@@ -219,7 +219,7 @@ struct WorktreeStatusTextTests {
         #expect(Set(model.rows.map(\.id)) == orange)
         #expect(!orange.isEmpty)
         let words = Dictionary(uniqueKeysWithValues: model.linkedRows.map { ($0.url.lastPathComponent, $0.chip.text) })
-        #expect(words["atlas-archive"] == "Ready · auto clean")
+        #expect(words["atlas-archive"] == "Ready to remove")
         #expect(words["atlas-review"] == "Ready to remove")
         #expect(words["atlas-wip"] == "2 unsaved changes")
         #expect(words["beacon-bisect"] == "1 commit not pushed")

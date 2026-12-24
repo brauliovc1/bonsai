@@ -84,7 +84,7 @@ struct RemoveAnywayTests {
 
         // The usual removal still refuses it.
         await #expect(throws: RemovalError.self) {
-            try await world.remover().remove(assessment.worktree, mode: .manual, estimatedBytes: nil)
+            try await world.remover().remove(assessment.worktree, estimatedBytes: nil)
         }
         #expect(world.removeCalls.isEmpty)
 

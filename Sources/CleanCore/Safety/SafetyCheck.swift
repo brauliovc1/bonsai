@@ -1,7 +1,7 @@
 import Foundation
 
-/// PLAN §4.1, row by row, with the manual and auto columns computed separately. It takes the idle report
-/// and the settings, so `autoEligible` already reflects every auto rule.
+/// PLAN §4.1, row by row, with two columns computed separately: may it be removed, and is it "ready" (`autoEligible`:
+/// also idle past the threshold, with nothing to look at first). It takes the idle report and the settings for that.
 ///
 /// Runs at scan time and again immediately before each removal (`Remover`). When in doubt, it blocks.
 public struct SafetyCheck: Sendable {
@@ -117,7 +117,7 @@ public struct SafetyCheck: Sendable {
         }
         if worktree.kind == .claude {
             notes.append(.claudeSession)
-            if !settings.includeClaudeInAuto { autoOnly.append(.claudeSession) }
+            autoOnly.append(.claudeSession)
         }
 
         if let days = idle.idleDays {

@@ -42,56 +42,15 @@ public struct NotificationContent: Sendable, Hashable {
         self.actions = actions
     }
 
-    /// What an auto-mode run reports, or nil when there is nothing to say (nothing planned, nothing kept for
-    /// local work, nothing left alone, failed or stopped). A report-only run opens the Overview, a normal run
-    /// Recently removed. The caller posts nothing when auto mode is off by the time the run ends.
+    /// What an auto clean run reports, or nil when no category found anything. A run that cleaned something opens
+    /// Recently removed, any other the Overview.
     public static func autoRun(_ summary: AutoRunSummary, appName: String = "Bonsai") -> NotificationContent? {
-        let worktrees = summary.worktreesIncluded ? worktreeRun(summary) : nil
-        let categories = categoryRuns(summary.categories)
-        let parts = [worktrees, categories].compactMap { $0 }
-        guard !parts.isEmpty else { return nil }
-        let opens: SidebarSection = parts.contains { $0.opens == .recentlyRemoved } ? .recentlyRemoved : .overview
-        return NotificationContent(
-            identifier: autoRunIdentifier, title: appName, body: parts.map(\.body).joined(separator: " "), opens: opens
-        )
+        categoryRuns(summary.categories).map { said in
+            NotificationContent(identifier: autoRunIdentifier, title: appName, body: said.body, opens: said.opens)
+        }
     }
 
-    /// What the worktree part of a run says, or nil when it has nothing to say.
-    private static func worktreeRun(_ summary: AutoRunSummary) -> (body: String, opens: SidebarSection)? {
-        let localWork = summary.notifiedCount > 0
-            ? " \(summary.notifiedCount) idle \(summary.notifiedCount == 1 ? "worktree has" : "worktrees have") local work."
-            : ""
-        if summary.reportOnly {
-            guard summary.plannedCount > 0 || summary.notifiedCount > 0 else { return nil }
-            let plan = summary.plannedCount > 0
-                ? "would remove \(DisplayText.worktrees(summary.plannedCount)), about "
-                    + "\(ByteFormatting.string(summary.estimatedBytes))."
-                : "nothing to remove."
-            return ("Auto mode (report only): \(plan)\(localWork) Nothing was deleted.", .overview)
-        }
-
-        let leftAlone = summary.refused.count
-        let failed = summary.failures.count
-        let stopped = summary.stopReason != nil
-        guard summary.removedCount > 0 || summary.notifiedCount > 0 || leftAlone > 0 || failed > 0 || stopped
-        else { return nil }
-        var body = summary.removedCount > 0
-            ? "Removed \(DisplayText.worktrees(summary.removedCount)), freed \(ByteFormatting.string(summary.freedBytes))."
-            : "Auto mode removed nothing."
-        body += localWork
-        if leftAlone > 0 {
-            body += " \(DisplayText.worktrees(leftAlone)) \(leftAlone == 1 ? "was" : "were") left alone after a last check."
-        }
-        if failed > 0 {
-            body += " \(DisplayText.worktrees(failed)) could not be removed."
-        }
-        if let stop = summary.stopReason {
-            body += " " + stop.sentence
-        }
-        return (body, .recentlyRemoved)
-    }
-
-    /// What the always-safe categories of a run say: what the report-only ones would clean, what the others cleaned
+    /// What the categories of a run say: what the report-only ones would clean, what the others cleaned
     /// and left alone; nil when none of them found anything.
     private static func categoryRuns(_ runs: [AutoCleanRun]) -> (body: String, opens: SidebarSection)? {
         var sentences: [String] = []
@@ -130,14 +89,15 @@ public struct NotificationContent: Sendable, Hashable {
 
     /// Free space fell below the warning. Opens the Overview. `safeBytes`: what the always-safe set holds (tool caches,
     /// orphaned DerivedData, dependency folders of idle projects), for a "Clean <size>" button that cleans it in the
-    /// background. `canFreeBytes`: the whole total, for a "Review" button that opens the one review. Unknown or zero:
-    /// no button.
+    /// background. `canFreeBytes`: the whole total, for a "Review" button that opens the one review. `upToBytes`: what
+    /// Docker could free at most, which gives the button too when the total is nothing. Unknown or zero: no button.
     public static func lowSpace(
         freeBytes: Int64,
         warningGB: Int,
         volumeName: String?,
         safeBytes: Int64? = nil,
         canFreeBytes: Int64? = nil,
+        upToBytes: Int64? = nil,
         appName: String = "Bonsai"
     ) -> NotificationContent {
         let volume = volumeName.map { " on \($0)" } ?? ""
@@ -149,6 +109,9 @@ public struct NotificationContent: Sendable, Hashable {
         if let canFreeBytes, canFreeBytes > 0 {
             actions.append(Action(kind: .review, title: "Review"))
             next = "\(appName) can free about \(DisplayText.bytes(canFreeBytes))."
+        } else if let upToBytes, upToBytes > 0 {
+            actions.append(Action(kind: .review, title: "Review"))
+            next = "\(appName) can free up to \(DisplayText.bytes(upToBytes)) in Docker."
         } else {
             next = "Open \(appName) to see what can be removed."
         }

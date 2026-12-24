@@ -8,10 +8,9 @@ struct AutoScheduleTests {
 
     private func settings(enabled: Bool = true, lastRun: Date? = nil, reportOnlyDays: Int = 7) -> Settings {
         Settings(
-            autoEnabled: enabled,
-            autoEnabledAt: enabledAt,
             reportOnlyDays: reportOnlyDays,
-            lastAutoRun: lastRun.map { AutoRunSummary(date: $0, reportOnly: true) }
+            lastAutoRun: lastRun.map { AutoRunSummary(date: $0) },
+            autoCleanSince: AutoCleanSwitches(toolCaches: enabled ? enabledAt : nil)
         )
     }
 
@@ -37,26 +36,19 @@ struct AutoScheduleTests {
         #expect(AutoSchedule.nextRun(now: enabledAt, settings: settings) == enabledAt)
     }
 
-    @Test func theReportOnlyWindowEndsExactlyAfterItsDays() throws {
+    @Test func theReportOnlyWeekEndsExactlyAfterItsDays() throws {
         let settings = settings()
-        let end = try #require(AutoSchedule.reportOnlyEndsAt(settings))
+        let end = try #require(settings.reportOnlyEndsAt(.toolCaches))
         #expect(end == enabledAt.addingTimeInterval(7 * 86_400))
-        #expect(AutoSchedule.isReportOnly(now: enabledAt, settings: settings))
-        #expect(AutoSchedule.isReportOnly(now: end.addingTimeInterval(-1), settings: settings), "the last second")
-        #expect(!AutoSchedule.isReportOnly(now: end, settings: settings), "the first second after")
-        #expect(!AutoSchedule.isReportOnly(now: end.addingTimeInterval(1), settings: settings))
-    }
+        #expect(settings.isReportOnly(.toolCaches, now: enabledAt))
+        #expect(settings.isReportOnly(.toolCaches, now: end.addingTimeInterval(-1)), "the last second")
+        #expect(!settings.isReportOnly(.toolCaches, now: end), "the first second after")
+        #expect(settings.reportOnlyEndsAt(.derivedData) == nil && settings.isReportOnly(.derivedData, now: .distantFuture),
+                "off: when in doubt, nothing is deleted")
 
-    @Test func withoutAStartDateItOnlyReports() {
-        let settings = Settings(autoEnabled: true)
-        #expect(AutoSchedule.reportOnlyEndsAt(settings) == nil)
-        #expect(AutoSchedule.isReportOnly(now: Date.distantFuture, settings: settings))
-    }
-
-    @Test func zeroReportOnlyDaysRemovesFromTheStart() {
-        let settings = settings(reportOnlyDays: 0)
-        #expect(!AutoSchedule.isReportOnly(now: enabledAt, settings: settings))
-        #expect(AutoSchedule.isReportOnly(now: enabledAt.addingTimeInterval(-1), settings: settings))
+        let none = self.settings(reportOnlyDays: 0)
+        #expect(!none.isReportOnly(.toolCaches, now: enabledAt))
+        #expect(none.isReportOnly(.toolCaches, now: enabledAt.addingTimeInterval(-1)))
     }
 
     @Test func theNextRunIsADayAfterTheLast() {
@@ -68,57 +60,46 @@ struct AutoScheduleTests {
         #expect(AutoSchedule.nextRun(now: last, settings: self.settings(enabled: false, lastRun: last)) == nil)
     }
 
-    @Test func theSummaryAndTheNoticeDateRoundTripAndOldFilesStillDecode() throws {
-        var settings = settings(lastRun: enabledAt)
-        settings.lastAutoRun?.refused = ["/x: changed since the plan"]
-        settings.lastAutoRun?.plannedCount = 3
-        settings.lastAutoRun?.estimatedBytes = 42
-        settings.lowSpaceNotifiedAt = enabledAt
-        let data = try CleanJSON.encoder().encode(settings)
-        #expect(try CleanJSON.decoder().decode(Settings.self, from: data) == settings)
-
-        let old = Data(#"{"lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false,"removedCount":2}}"#.utf8)
-        let decoded = try CleanJSON.decoder().decode(Settings.self, from: old)
-        #expect(decoded.lastAutoRun?.removedCount == 2)
-        #expect(decoded.lastAutoRun?.refused == [] && decoded.lastAutoRun?.plannedCount == 0)
-        #expect(decoded.lowSpaceNotifiedAt == nil)
-    }
-
-    /// The always-safe categories share the daily run: one on is enough for it to be due, each has its own report-only
-    /// week, and their switches and run lines round-trip; files from before them, or from a newer version, still read.
+    /// The categories share the daily run: one on is enough for it to be due; their switches and run lines round-trip.
     @Test func theCategoriesShareTheDailyRunAndRoundTrip() throws {
         var settings = Settings()
         #expect(!settings.anyAutoEnabled && !AutoSchedule.shouldRun(now: enabledAt, settings: settings))
         #expect(AutoSchedule.nextRun(now: enabledAt, settings: settings) == nil)
         settings.autoCleanSince.toolCaches = enabledAt
         #expect(settings.anyAutoEnabled && settings.isAutoCleanEnabled(.toolCaches) && !settings.isAutoCleanEnabled(.derivedData))
-        #expect(AutoSchedule.shouldRun(now: enabledAt, settings: settings), "only a category on: still due")
-        #expect(settings.isReportOnly(.toolCaches, now: enabledAt.addingTimeInterval(6 * 86_400)))
-        #expect(!settings.isReportOnly(.toolCaches, now: enabledAt.addingTimeInterval(7 * 86_400)))
-        #expect(settings.isReportOnly(.derivedData, now: enabledAt), "off: when in doubt, nothing is deleted")
-        #expect(settings.reportOnlyEndsAt(.toolCaches) == enabledAt.addingTimeInterval(7 * 86_400))
         #expect(settings.autoCleanSince.enabled == [.toolCaches])
 
-        settings.lastAutoRun = AutoRunSummary(date: enabledAt, reportOnly: false, worktreesIncluded: false, categories: [
+        settings.lastAutoRun = AutoRunSummary(date: enabledAt, categories: [
             AutoCleanRun(category: .toolCaches, reportOnly: false, plannedCount: 3, estimatedBytes: 30, cleanedCount: 2,
                          freedBytes: 20, leftAlone: ["npm: in use"]),
         ])
+        settings.lowSpaceNotifiedAt = enabledAt
         let data = try CleanJSON.encoder().encode(settings)
         #expect(try CleanJSON.decoder().decode(Settings.self, from: data) == settings)
-        #expect(settings.lastAutoRun?.totalFreedBytes == 20)
+        #expect(settings.lastAutoRun?.freedBytes == 20)
+    }
 
-        let old = Data(#"{"autoEnabled":true,"lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false}}"#.utf8)
+    /// Files from before 0.1.6, when auto mode could remove worktrees, and from a newer version still read. What they say
+    /// about worktrees turns nothing on, and is gone the next time the file is written.
+    @Test func oldAndNewerFilesStillRead() throws {
+        let old = Data(#"""
+            {"autoEnabled":true,"autoEnabledAt":"2026-01-01T00:00:00Z","includeClaudeInAuto":true,"idleThresholdDays":60,
+             "lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false,"removedCount":2,"freedBytes":5}}
+            """#.utf8)
         let decoded = try CleanJSON.decoder().decode(Settings.self, from: old)
-        #expect(decoded.autoCleanSince == AutoCleanSwitches())
-        #expect(decoded.lastAutoRun?.worktreesIncluded == true && decoded.lastAutoRun?.categories == [])
+        #expect(!decoded.anyAutoEnabled && decoded.idleThresholdDays == 60)
+        #expect(decoded.lastAutoRun?.date == Date(timeIntervalSince1970: 1_767_225_600))
+        #expect(decoded.lastAutoRun?.categories == [] && decoded.lastAutoRun?.freedBytes == 0)
+        #expect(decoded.lowSpaceNotifiedAt == nil)
+        let written = String(decoding: try CleanJSON.encoder().encode(decoded), as: UTF8.self)
+        #expect(!written.contains("autoEnabled") && !written.contains("includeClaudeInAuto") && !written.contains("removedCount"))
 
         let newer = Data(#"""
             {"autoCleanSince":{"toolCaches":"2026-01-01T00:00:00Z","gradleDaemons":"2026-01-01T00:00:00Z"},
-             "lastAutoRun":{"date":"2026-01-01T00:00:00Z","reportOnly":false,"removedCount":1,
-                            "categories":[{"category":"gradleDaemons","reportOnly":false}]}}
+             "lastAutoRun":{"date":"2026-01-01T00:00:00Z","categories":[{"category":"gradleDaemons","reportOnly":false}]}}
             """#.utf8)
         let fromNewer = try CleanJSON.decoder().decode(Settings.self, from: newer)
         #expect(fromNewer.autoCleanSince.enabled == [.toolCaches], "a category this version doesn't know is ignored")
-        #expect(fromNewer.lastAutoRun?.removedCount == 1 && fromNewer.lastAutoRun?.categories == [])
+        #expect(fromNewer.lastAutoRun != nil && fromNewer.lastAutoRun?.categories == [])
     }
 }

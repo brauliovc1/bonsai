@@ -7,6 +7,7 @@ import SwiftUI
 /// not run.
 struct DockerSimulatorsView: View {
     @Bindable var model: DockerSimulatorsModel
+    let volumes: DockerVolumesModel
 
     var body: some View {
         ScrollView {
@@ -14,6 +15,9 @@ struct DockerSimulatorsView: View {
                 PageHeader(title: title, subtitle: "Docker's stopped containers, unused images and build cache (volumes "
                     + "stay), and simulators Xcode can't use anymore.")
                 DockerSection(model: model)
+                if model.dockerStatus == .running {
+                    DockerVolumesCard(model: volumes, blocker: model.pruneDisabledReason)
+                }
                 SimulatorsSection(model: model)
                 HStack(spacing: 10) {
                     if model.isScanning {
@@ -38,7 +42,12 @@ struct DockerSimulatorsView: View {
         .navigationTitle("Docker & Simulators")
         .toolbar {
             ToolbarItem {
-                Button { Task { await model.refresh() } } label: {
+                Button {
+                    Task {
+                        await model.refresh()
+                        if model.dockerStatus == .running { await volumes.refresh() }
+                    }
+                } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
                 .help("Scan again")
@@ -61,7 +70,7 @@ struct DockerSimulatorsView: View {
 }
 
 /// A card with an icon, a title and the section's content.
-private struct SectionCard<Content: View>: View {
+struct SectionCard<Content: View>: View {
     let systemImage: String
     let title: String
     var tone: StatusTone = .green

@@ -4,14 +4,14 @@ import CleanTestSupport
 import Foundation
 import Testing
 
-/// The P8 review's items, each with the safe expectation: two instances, the last check before git,
-/// quitting mid-removal, on without a start date, the wording of a stopped run, the low-space date.
-@Suite("Auto mode review fixes")
+/// The P8 review's items, each with the safe expectation: two instances, the CLI while the app cleans, quitting
+/// mid-removal, the low-space date.
+@Suite("Auto clean review fixes")
 @MainActor
 struct AutoModeReviewTests {
     /// 1. Two app instances on one settings folder run at once: `cleanup.lock` lets one remove, once; the
     /// other skips, and a manual removal in it is refused while the first runs. Either instance may win the
-    /// lock: each has the manual removal of the other ready, run by whichever plans first.
+    /// lock: each has the manual removal of the other ready, run by whichever starts first.
     @Test func twoInstancesOnOneSettingsFolderRemoveOnce() async throws {
         let world = try await AutoWorld.make(enabledDaysAgo: 8)
         defer { world.remove() }
@@ -30,7 +30,7 @@ struct AutoModeReviewTests {
         for (index, instance) in instances.enumerated() {
             // Runs in the instance that holds the lock; the manual removal goes to the one that doesn't.
             let loser = instances[1 - index], confirmation = confirmations[1 - index]
-            instance.autoMode.afterPlanning = {
+            instance.autoMode.beforeCategories = {
                 hooksRun.value += 1
                 manual.value = await loser.worktrees.confirmRemoval(confirmation)
             }
@@ -41,16 +41,16 @@ struct AutoModeReviewTests {
         let results = await [first, second]
 
         #expect(results.compactMap { $0 }.count == 1, "one instance ran")
-        #expect(hooksRun.value == 1, "only the instance that ran planned")
-        #expect(try world.removedNames() == ["atlas-archive"], "removed once, one log entry")
+        #expect(hooksRun.value == 1, "only the instance with the lock got that far")
+        #expect(try world.removedNames() == ["Gone-aaa", "Gone-bbb"], "cleaned once, one log entry each")
         let errors = [world.autoMode.error, other.autoMode.error].compactMap { $0 }
-        #expect(errors == ["Auto mode waited: \(CleanupLock.busyMessage). The next check tries again."])
+        #expect(errors == ["Auto clean waited: \(CleanupLock.busyMessage). The next check tries again."])
         #expect(manual.value.map(\.error) == [CleanupLock.busyMessage])
         #expect(try world.exists("atlas-review"))
 
         let skipped = try #require(results.firstIndex { $0 == nil }.map { instances[$0] })
         await skipped.autoMode.checkSchedule()
-        #expect(try world.removedNames() == ["atlas-archive"], "a day hasn't passed: the other skips")
+        #expect(try world.logEntries().count == 2, "a day hasn't passed: the other skips")
     }
 
     /// 1. The CLI's `--yes` commands are refused while the app holds `cleanup.lock`.
@@ -64,7 +64,7 @@ struct AutoModeReviewTests {
         ]
         let commands = [
             ["remove", archive.path, "--root", world.demo.folder.path, "--yes"],
-            ["auto", "--root", world.demo.folder.path, "--yes"],
+            ["prune", "--root", world.demo.folder.path, "--yes"],
         ]
         let results = await world.app.cleaningUp { () -> [ProcessResult] in
             var results: [ProcessResult] = []
@@ -84,90 +84,7 @@ struct AutoModeReviewTests {
         #expect(try world.saved().lastAutoRun == nil, "the CLI saved nothing either")
     }
 
-    /// 2. Auto mode turned off on disk (another instance, the CLI) while the first removal's last check runs:
-    /// the rules are read again right before git, so nothing is removed.
-    @Test func turnedOffDuringTheLastCheckNothingIsRemoved() async throws {
-        let gate = ProcessGate(stage: "lsof")
-        let world = try await AutoWorld.make(enabledDaysAgo: 8, gate: gate)
-        defer { world.remove() }
-        var store = SettingsStore(environment: world.environment)
-        store.lockTimeout = TestWait.limit
-        world.autoMode.afterPlanning = { [store] in
-            gate.arm()
-            Task { @MainActor in
-                #expect(await eventually { gate.isWaiting }, "the last check didn't reach lsof within \(TestWait.limit)")
-                #expect(throws: Never.self, "auto mode turned off on disk") { _ = try store.update { $0.autoEnabled = false } }
-                gate.open()
-            }
-        }
-
-        let summary = try #require(await world.autoMode.runNow())
-        #expect(summary.removedCount == 0)
-        #expect(summary.stopReason == .turnedOff && summary.stoppedCount == 1)
-        #expect(try world.exists("atlas-archive"))
-        #expect(try world.logEntries().isEmpty)
-        #expect(world.notifier.posted.isEmpty)
-    }
-
-    /// 2. "Include Claude worktrees" switched off while the Claude worktree's last check runs: it stays.
-    @Test func claudeSettingOffDuringTheLastCheckTheClaudeWorktreeStays() async throws {
-        let gate = ProcessGate(stage: "lsof")
-        let world = try await AutoWorld.make(enabledDaysAgo: 8, includeClaude: true, gate: gate)
-        defer { world.remove() }
-        try world.demo.fixture.write("x\n", to: "keep.txt", in: try world.url("atlas-archive"))
-        world.autoMode.afterPlanning = {
-            gate.arm()
-            Task { @MainActor in
-                #expect(await eventually { gate.isWaiting }, "the last check didn't reach lsof within \(TestWait.limit)")
-                #expect(world.autoMode.save("test") { $0.includeClaudeInAuto = false }, "the setting was saved")
-                gate.open()
-            }
-        }
-
-        let summary = try #require(await world.autoMode.runNow())
-        #expect(summary.plannedCount == 1, "only tidy-otter was planned")
-        #expect(summary.removedCount == 0 && summary.stopReason == .rulesChanged)
-        #expect(try world.exists("tidy-otter"))
-        #expect(try world.logEntries().isEmpty)
-        #expect(world.notifier.posted.map(\.body) == ["Auto mode removed nothing. 1 idle worktree has local work. "
-            + "The rules changed, so the run stopped."])
-    }
-
-    /// 3. Quit while `git worktree remove` runs: that removal finishes and is logged, the next one is left
-    /// alone, and quitting waits for it; nothing new starts.
-    @Test func quittingFinishesTheRemovalInProgressThenStops() async throws {
-        let gate = ProcessGate(stage: "remove")
-        let world = try await AutoWorld.make(enabledDaysAgo: 8, includeClaude: true, gate: gate)
-        defer { world.remove() }
-        let quit = Box(false)
-        let waitedForTheRemoval = Box(false)
-        world.autoMode.afterPlanning = {
-            gate.arm()
-            Task { @MainActor in
-                #expect(await eventually { gate.isWaiting }, "git worktree remove didn't start within \(TestWait.limit)")
-                Task { @MainActor in
-                    await world.app.prepareToQuit()
-                    quit.value = true
-                }
-                #expect(await eventually { world.app.isQuitting }, "quitting didn't start within \(TestWait.limit)")
-                // Time for a quit that doesn't wait to finish; one that waits can't, the removal is at the gate.
-                try? await Task.sleep(for: .milliseconds(300))
-                waitedForTheRemoval.value = !quit.value
-                gate.open()
-            }
-        }
-
-        let summary = try #require(await world.autoMode.runNow())
-        #expect(summary.removedCount == 1 && summary.stopReason == .quitting && summary.stoppedCount == 1)
-        #expect(try world.logEntries().count == 1, "the removal in progress was logged")
-        #expect(await eventually { quit.value })
-        #expect(waitedForTheRemoval.value, "quitting waited for the removal")
-        #expect(world.notifier.posted.isEmpty)
-        #expect(await world.app.cleaningUp { true } == nil)
-        #expect(world.app.busyReason == "the app is quitting")
-    }
-
-    /// 3. The same for a manual batch: the removal in progress finishes, the rest are not removed.
+    /// 3. Quit while `git worktree remove` runs: that removal finishes and is logged, the rest are left alone.
     @Test func quittingStopsAManualBatchAfterTheCurrentRemoval() async throws {
         let gate = ProcessGate(stage: "remove")
         let world = try await AutoWorld.make(enabledDaysAgo: nil, gate: gate)
@@ -188,21 +105,6 @@ struct AutoModeReviewTests {
         #expect(outcomes.filter(\.removed).count == 1)
         #expect(outcomes.compactMap(\.error) == ["not removed: the app is quitting"])
         #expect(try world.logEntries().count == 1)
-    }
-
-    /// 5. On with no start date: the report-only week starts now, permission is asked, the text is normal.
-    @Test func onWithoutAStartDateStartsTheReportOnlyWeekNow() async throws {
-        let world = try await AutoWorld.make(enabledDaysAgo: 8, startDateMissing: true)
-        defer { world.remove() }
-        let start = world.clock.now
-        #expect(try world.saved().autoEnabledAt == start)
-        let end = start.addingTimeInterval(7 * 86_400).formatted(date: .abbreviated, time: .shortened)
-        #expect(world.autoMode.statusText == "Auto mode: report-only until \(end)")
-        #expect(await eventually { world.notifier.authorizationRequests == 1 })
-        #expect(try #require(await world.autoMode.runNow()).reportOnly)
-
-        world.clock.advance(by: 8 * 86_400)
-        #expect(try #require(await world.autoMode.runNow()).reportOnly == false, "the week ends like any other")
     }
 
     /// 8. No notification shown, nothing written: a fresh install gets no settings.json for a notice nobody saw.

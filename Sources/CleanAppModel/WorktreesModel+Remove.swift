@@ -62,7 +62,7 @@ extension WorktreesModel {
         report = nil
     }
 
-    /// Removes the allowed items one at a time through `Remover` (manual mode), each refused if it changed
+    /// Removes the allowed items one at a time through `Remover`, each refused if it changed
     /// in any way since it was confirmed, then rescans. Blocked items are never touched.
     @discardableResult
     public func confirmRemoval(_ confirmation: RemovalConfirmation) async -> [RemovalOutcome] {
@@ -87,7 +87,7 @@ extension WorktreesModel {
         return report.outcomes
     }
 
-    /// Removes `items` one at a time through `Remover` (manual mode), each refused if it changed in any way since it
+    /// Removes `items` one at a time through `Remover`, each refused if it changed in any way since it
     /// was confirmed. The caller holds the cleanup guard. `stop` is asked before each one (as is whether the app is
     /// quitting): a reason leaves it alone, never touched or logged. `onEach` runs after each one.
     func runRemoval(
@@ -120,7 +120,6 @@ extension WorktreesModel {
             do {
                 let result = try await remover.remove(
                     item.worktree,
-                    mode: .manual,
                     estimatedBytes: item.estimatedBytes,
                     knownWorktrees: known,
                     expectation: item.expectation

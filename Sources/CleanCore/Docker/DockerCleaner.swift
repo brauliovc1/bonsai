@@ -1,6 +1,6 @@
 import Foundation
 
-/// Runs `docker system prune -f`: the only docker command in the codebase that changes anything.
+/// Runs `docker system prune -f`: with `DockerVolumeCleaner`, the only docker commands that change anything.
 ///
 /// It removes stopped containers, unused networks, dangling images and unused build cache. No `-a`
 /// (tagged images stay) and no `--volumes` (volumes stay). Nothing here is started by a scan, and the

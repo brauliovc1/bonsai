@@ -24,7 +24,7 @@ extension DerivedDataModel {
         return DerivedDataConfirmation(root: fresh.root, refusal: fresh.refusal, items: items)
     }
 
-    /// A scan made now, and every orphan it finds: what auto mode and the low-space notification's Clean take.
+    /// A scan made now, and every orphan it finds: what auto clean and the low-space notification's Clean take.
     func prepareDeleteOfEveryOrphan() async -> DerivedDataConfirmation {
         await refresh()
         guard let fresh = report else { return DerivedDataConfirmation(root: "", refusal: nil, items: []) }

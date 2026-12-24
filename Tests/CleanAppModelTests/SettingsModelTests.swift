@@ -109,12 +109,12 @@ struct SettingsModelTests {
         func status() -> String? {
             app.assessments.first { CanonicalPath.same($0.worktree.url, archive) }?.status.label
         }
-        #expect(status() == "AUTO-READY", "45 days idle, threshold 30")
+        #expect(status() == "READY", "45 days idle, threshold 30")
 
         await model.setIdleThreshold(60)
         #expect(status() == "SAFE", "45 days idle is below a 60-day threshold")
         await model.setIdleThreshold(30)
-        #expect(status() == "AUTO-READY")
+        #expect(status() == "READY")
     }
 
     @Test func theLowSpaceWarningIsClampedAndSavedWithoutAScan() async throws {
@@ -172,16 +172,15 @@ struct SettingsModelTests {
         let (fixture, app, model) = try await makeWorld()
         defer { fixture.remove() }
         var other = Settings()
-        other.autoEnabled = true
+        other.autoCleanSince.toolCaches = Date(timeIntervalSince1970: 1_800_000_000)
         other.reportOnlyDays = 3
-        other.includeClaudeInAuto = true
         try SettingsStore(environment: app.environment).save(other)
 
         await model.setIdleThreshold(90)
 
         let after = try saved(app)
         #expect(after.idleThresholdDays == 90)
-        #expect(after.autoEnabled && after.reportOnlyDays == 3 && after.includeClaudeInAuto)
+        #expect(after.autoCleanSince == other.autoCleanSince && after.reportOnlyDays == 3)
     }
 
     @Test func aBrokenSettingsFileIsNeverOverwritten() async throws {

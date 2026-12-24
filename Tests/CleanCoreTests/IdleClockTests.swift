@@ -96,7 +96,7 @@ struct IdleClockTests {
         #expect(report.idleDays == 40)
     }
 
-    @Test func capHitMakesIdleUnknownAndSkipsAuto() async throws {
+    @Test func capHitMakesIdleUnknownAndNotReady() async throws {
         let world = try await SafetyWorld.make()
         defer { world.remove() }
         let (wt, commit, _) = try await agedWorktree(world)
@@ -114,10 +114,6 @@ struct IdleClockTests {
         let safety = try await world.check(wt, idle: report)
         #expect(safety.notes == [.idleUnknown])
         #expect(safety.manualAllowed && !safety.autoEligible)
-        let row = WorktreeAssessment(worktree: worktree, idle: report, safety: safety)
-        let plan = AutoPlanner.plan([row], settings: Settings(), now: commit)
-        #expect(plan.remove.isEmpty && plan.notifyLocalWork.isEmpty)
-        #expect(plan.skipped.map(\.reason) == [.idleUnknown])
     }
 
     @Test func transcriptFolderIsFoundForPathsWithSlashesAndDots() async throws {

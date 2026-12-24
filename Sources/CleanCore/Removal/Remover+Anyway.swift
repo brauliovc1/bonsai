@@ -10,8 +10,8 @@ extension Remover {
     /// before git. Nothing is deleted, and `RemovalExpectation.Mismatch` is thrown ("It changed since you
     /// confirmed"), when anything differs from what was confirmed: a blocker Remove anyway never overrides, any
     /// entry of the list (a new or changed path, another count, a new repo or category), git's record of the
-    /// worktree (branch, HEAD, kind), a new note, or activity since. There is no auto mode here and no
-    /// `stillAllowed`: the caller is a person, holding the cleanup guard and `cleanup.lock`.
+    /// worktree (branch, HEAD, kind), a new note, or activity since. The caller holds the cleanup guard and
+    /// `cleanup.lock`.
     public func removeAnyway(
         _ worktree: Worktree,
         confirmed: LossList,
@@ -19,7 +19,7 @@ extension Remover {
         estimatedBytes: Int64?,
         knownWorktrees: [Worktree] = []
     ) async throws -> RemovalResult {
-        let (fresh, siblings) = try await reread(worktree, mode: .manual)
+        let (fresh, siblings) = try await reread(worktree)
         let idle = fresh.isMain || fresh.isBare ? IdleReport.unknown : await assessor.idleClock.report(for: fresh)
         let state = await assessor.safetyCheck.state(of: fresh, knownWorktrees: knownWorktrees + siblings)
         await afterInspection()
@@ -47,12 +47,10 @@ extension Remover {
 
         return try await removeAndLog(
             fresh,
-            mode: .manual,
             action: .worktreeRemoveAnyway,
             safety: safety,
             notes: confirmed.logNotes,
-            estimatedBytes: estimatedBytes,
-            stillAllowed: nil
+            estimatedBytes: estimatedBytes
         )
     }
 

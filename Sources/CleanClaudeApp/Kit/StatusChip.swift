@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A status with an optional SF Symbol: "Ready to remove", "3 unsaved changes", "Open in node" (PLAN §8.4). Sentence
 /// case, never all caps. Exceptions get the soft capsule of their colour; "ready" (jade) is the common case, so it is
-/// only words with a leaf (filled when auto clean will take it), and the rows that need you are the ones that stand out.
+/// only words with a leaf (filled when nothing about it needs a look first), and the rows that need you stand out.
 /// On a selected row the words without a capsule take the selection's text colour, and a capsule sits on an opaque
 /// pill, so both read on the selection as they do on a card.
 struct StatusChip: View {
@@ -44,7 +44,7 @@ struct StatusChip: View {
 
 #Preview("Status chips") {
     VStack(alignment: .leading, spacing: 8) {
-        StatusChip(words: StatusWords("Ready · auto clean", .green, symbol: "checkmark.circle.fill"))
+        StatusChip(words: StatusWords("Ready to remove", .green, symbol: "checkmark.circle.fill"))
         StatusChip(words: StatusWords("Ready to remove", .green, symbol: "checkmark.circle"))
         StatusChip(words: StatusWords("3 unsaved changes", .orange, symbol: "pencil.circle"))
         StatusChip(words: StatusWords("Open in node", .blue, symbol: "macwindow"))

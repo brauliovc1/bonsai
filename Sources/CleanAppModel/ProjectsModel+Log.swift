@@ -4,7 +4,7 @@ import Foundation
 extension ProjectsModel {
     /// The log was read again: the projects that new entries name (a light clean in them, their removal, or the
     /// removal of a worktree of a listed main checkout) are looked at again, whoever cleaned them: the Worktrees
-    /// screen, auto mode, or the CLI (seen on the app's next scan). The Overview row follows the report.
+    /// screen, auto clean, or the CLI (seen on the app's next scan). The Overview row follows the report.
     func logReloaded() {
         let entries = app.logEntries
         guard entries.count >= logSeen else {

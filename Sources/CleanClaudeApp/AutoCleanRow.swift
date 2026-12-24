@@ -3,7 +3,7 @@ import CleanAppModel
 import SwiftUI
 
 /// The Overview's last row: whether auto clean is on, what it does or when it runs next, and a button to its
-/// settings ("Turn on…" opens them on the auto mode tab). A card like the category list above it.
+/// settings ("Turn on…" opens them on the auto clean tab). A card like the category list above it.
 struct AutoCleanRow: View {
     let line: AutoCleanLine
     let settings: SettingsModel

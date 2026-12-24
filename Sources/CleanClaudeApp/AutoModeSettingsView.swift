@@ -2,9 +2,8 @@ import CleanAppModel
 import CleanCore
 import SwiftUI
 
-/// Settings › Auto mode: worktrees on/off with its report-only window and rules, then the always-safe categories it can
-/// also clean (each its own opt-in with its own report-only week), Run now with the last run, and launch at login (auto
-/// mode only runs while the app does).
+/// Settings › Auto clean: what it can clean once a day (each its own opt-in with its own report-only week), Run now with
+/// the last run, and launch at login (auto clean only runs while the app does).
 struct AutoModeSettingsView: View {
     let model: AutoModeModel
     let launchAtLogin: LaunchAtLoginModel
@@ -15,30 +14,6 @@ struct AutoModeSettingsView: View {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Section {
-                Toggle("Remove idle worktrees automatically", isOn: enabledBinding)
-                Text("Once a day \(AppInfo.name) removes worktrees idle \(model.idleThresholdDays)+ days that pass "
-                    + "every safety check. Branches are kept, and worktrees with local work only get a notification. "
-                    + "Nothing runs while \(AppInfo.name) is closed.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                if let note = model.reportOnlyText {
-                    Label(note, systemImage: "eye")
-                        .foregroundStyle(.orange)
-                }
-            }
-            Section("Rules") {
-                LabeledContent("Idle threshold") {
-                    Text("\(model.idleThresholdDays) days").monospacedDigit()
-                }
-                Text(AutoModeModel.idleThresholdNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Toggle("Include Claude worktrees", isOn: claudeBinding)
-                Text(AutoModeModel.claudeWarning)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
             Section {
                 ForEach(AutoCleanCategory.allCases) { category in
@@ -56,10 +31,10 @@ struct AutoModeSettingsView: View {
                     }
                 }
             } header: {
-                Text("Also clean automatically")
+                Text("Clean once a day")
             } footer: {
-                Text("Each starts off and only reports for its first week. They run in the same daily run as worktrees, "
-                    + "and never touch Docker, simulators or worktrees.")
+                Text("Each starts off and only reports for its first week. Nothing runs while \(AppInfo.name) is closed. "
+                    + "Worktrees, Docker and simulators are never cleaned automatically.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -113,12 +88,6 @@ struct AutoModeSettingsView: View {
         }
     }
 
-    private var enabledBinding: Binding<Bool> {
-        Binding(get: { model.isEnabled }, set: { on in
-            if on { Task { await model.enable() } } else { model.disable() }
-        })
-    }
-
     private func categoryBinding(_ category: AutoCleanCategory) -> Binding<Bool> {
         Binding(get: { model.isEnabled(category) }, set: { on in
             if on { Task { await model.enable(category) } } else { model.disable(category) }
@@ -143,12 +112,6 @@ struct AutoModeSettingsView: View {
         case .derivedData:
             "Build data of projects that no longer exist. Xcode builds it again if the project comes back."
         }
-    }
-
-    private var claudeBinding: Binding<Bool> {
-        Binding(get: { model.includesClaudeWorktrees }, set: { on in
-            Task { await model.setIncludesClaudeWorktrees(on) }
-        })
     }
 
     private var launchBinding: Binding<Bool> {

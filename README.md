@@ -28,11 +28,11 @@ brew install --cask brauliovc1/tap/bonsai
 
 ## One look. Everything you can free.
 
-Bonsai finds what's taking your space, tells you what's safe to delete, and cleans it all in one review: everything ready is listed and ticked, you untick what you want to keep, and one confirm cleans the rest. Each item is checked again right before it goes.
+Bonsai finds what's taking your space, tells you what's safe to delete, and cleans it all in one review: everything ready is listed and ticked, you untick what you want to keep, and one confirm cleans the rest. A worktree you used in the last week is listed too, but not ticked. Each item is checked again right before it goes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png">
-  <img src="docs/images/review-light.png" alt="The review: worktrees, tool caches, project folders and Xcode DerivedData in one list, all ticked, each with its size and why it's safe to delete, Xcode DerivedData opened to show its two folders, and one Prune 23.5 GB button">
+  <img src="docs/images/review-light.png" alt="The review: worktrees, tool caches, project folders and Xcode DerivedData in one list, ticked except a worktree used this week, each with its size and why it's safe to delete, and one Prune button">
 </picture>
 
 <table>
@@ -41,8 +41,8 @@ Bonsai finds what's taking your space, tells you what's safe to delete, and clea
     <td width="50%"><b>Project folders</b><br><code>node_modules</code>, <code>.next</code>, <code>build</code> and friends in projects you haven't touched in weeks.</td>
   </tr>
   <tr>
-    <td><b>Tool caches</b><br>npm, Yarn, pip, CocoaPods, Gradle, Homebrew, SwiftPM and more, plus old Cursor data.</td>
-    <td><b>Docker and Simulators</b><br>Stopped containers, dangling images and unused build cache (never volumes), plus simulators Xcode can't use anymore.</td>
+    <td><b>Tool caches</b><br>npm, Yarn, pip, CocoaPods, Gradle, Homebrew, SwiftPM and more, plus old Cursor data. Old folders Codex left behind can go to the Trash from its usage screen.</td>
+    <td><b>Docker and Simulators</b><br>Stopped containers, dangling images and unused build cache, plus simulators Xcode can't use anymore. Unnamed volumes are listed for you to pick from, never ticked: they can hold a database.</td>
   </tr>
   <tr>
     <td><b>Xcode DerivedData</b><br>Build data of projects that no longer exist.</td>
@@ -97,7 +97,7 @@ Every worktree, grouped by repo, with its size, when you last worked in it, and 
 
 ## Clean up while you sleep
 
-Turn on auto clean and Bonsai removes finished worktrees once a day. It can also clean tool caches, Xcode DerivedData of deleted projects and the dependency folders of idle projects: each is its own switch, off until you turn it on. Whatever you turn on, the first week it only reports what it would do, and nothing runs while Bonsai is closed.
+Turn on auto clean and once a day Bonsai cleans tool caches, Xcode DerivedData of deleted projects or the dependency folders of idle projects: each is its own switch, off until you turn it on. Whatever you turn on, the first week it only reports what it would do, and nothing runs while Bonsai is closed. Worktrees only ever go when you remove them.
 
 Low on space? The notification can clean the always-safe things for you in the background (caches, DerivedData, idle projects' dependencies; never worktrees, Docker or simulators) or open the review.
 
@@ -123,7 +123,7 @@ brew install --cask brauliovc1/tap/bonsai
 
 **Updating.** Bonsai never goes online, so it doesn't check for updates itself. To hear about new versions, click **Watch › Custom › Releases** at the top of this page (you need a GitHub account). To update, choose **Quit Bonsai** in its menu-bar window, download the new `.dmg` and drag Bonsai to Applications again, choosing **Replace**. Your settings and log stay. With Homebrew: `brew upgrade --cask bonsai`.
 
-**Uninstalling.** If you turned on **Launch at login**, turn it off first in **Settings… › Auto mode**. Quit Bonsai and drag it from Applications to the Trash. Its settings and log stay in `~/Library/Application Support/Bonsai`; to remove them too, open that folder with Finder's **Go › Go to Folder…** and move it to the Trash. With Homebrew, `brew uninstall --cask --zap bonsai` removes the app and its settings.
+**Uninstalling.** If you turned on **Launch at login**, turn it off first in **Settings… › Auto clean**. Quit Bonsai and drag it from Applications to the Trash. Its settings and log stay in `~/Library/Application Support/Bonsai`; to remove them too, open that folder with Finder's **Go › Go to Folder…** and move it to the Trash. With Homebrew, `brew uninstall --cask --zap bonsai` removes the app and its settings.
 
 **I can't see the icon.** You don't need it: open Bonsai again from Applications and its window opens. When the menu bar is full, macOS hides the icons that don't fit; on a MacBook with a notch they can end up behind it. To make room, turn off **Settings… › General › Show the bar beside the tree** so Bonsai's icon is just the tree, quit another menu-bar app, or hold ⌘ and drag icons to rearrange them. On macOS 26 or later, also check that Bonsai is on under **System Settings › Menu Bar › Allow in the Menu Bar**.
 
@@ -173,7 +173,6 @@ bonsai caches               # package-manager caches
 | `bonsai claude-usage` | Space taken by Claude's transcripts and versions (read-only) |
 | `bonsai codex-usage` | Space taken by Codex's temporary files, sessions, worktrees and app data (read-only) |
 | `bonsai cursor-usage` | Space taken by Cursor's chat database, snapshots, extensions and agent data (read-only) |
-| `bonsai auto` | What auto clean would do, with reasons |
 | `bonsai log` | Every cleanup Bonsai has done |
 | `bonsai settings` | The settings the app and the command share |
 
@@ -186,10 +185,11 @@ Every command that deletes only prints what it would do until you add `--yes`. `
 - Sizes are estimates; what a cleanup frees is measured afterwards and can be a little lower.
 - The first scan of your Documents folder asks for macOS's permission once.
 - Time Machine's local snapshots can keep deleted data for a while.
-- Docker cleanup works with Docker Desktop (not OrbStack or colima).
+- Docker cleanup works with Docker Desktop (not OrbStack or colima). Its number is the most Docker might free, so Bonsai says "up to" and leaves it out of the total.
+- A Codex folder is offered once nothing in it has changed for 14 days. It goes to the Trash, so its space comes back when you empty that.
 - Remove anyway looks at the worktree again a moment before git deletes it; a file written in that last moment isn't in the list.
 - In the review, ⌘Return confirms and Esc cancels; Return alone never deletes anything, anywhere in Bonsai.
-- The notification's buttons need notifications allowed for Bonsai (it asks when you first turn on auto clean).
+- The notification's buttons need notifications allowed for Bonsai (it asks the first time space runs low, or when you turn on auto clean).
 - Bonsai keeps its settings and log in `~/Library/Application Support/Bonsai`.
 - Bonsai was called clean-claude until November 2026: `make install` keeps a `clean-claude` command that runs `bonsai`, and Bonsai moves its old settings folder for you.
 </details>

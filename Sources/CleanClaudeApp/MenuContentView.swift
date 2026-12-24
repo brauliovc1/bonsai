@@ -5,7 +5,7 @@ import SwiftUI
 /// The menu-bar window: the app's name (and a "Test mode" tag under BONSAI_SCAN_ROOTS) with Refresh, then the
 /// Overview in small: the tree beside what Bonsai can free (the Overview's one total; its tooltip lists the parts) with
 /// "Prune <total>…", which opens the one review over the main window, and a link to the Overview; free space with its
-/// bar, one status line for the last scan and auto mode, and the app's commands.
+/// bar, one status line for the last scan and auto clean, and the app's commands.
 struct MenuContentView: View {
     let app: AppModel
     let autoMode: AutoModeModel
@@ -63,11 +63,11 @@ struct MenuContentView: View {
         .task { await overview.loadIfNeeded() }
     }
 
-    /// "Scanned 51 minutes ago · Auto mode: off", or what the running scan or auto run is doing.
+    /// "Scanned 51 minutes ago · Auto clean: off", or what the running scan or auto run is doing.
     private var statusLine: some View {
         let scanning = app.isScanning ? DisplayText.progress(app.progress) : nil
         let lastScan = app.lastScanAt
-        let auto = autoMode.isRunning ? "Auto mode is running…" : autoMode.statusText
+        let auto = autoMode.isRunning ? "Auto clean is running…" : autoMode.statusText
         return TimelineView(.everyMinute) { _ in
             let scan = scanning
                 ?? lastScan.map { "Scanned \($0.formatted(.relative(presentation: .named)))" }
@@ -95,9 +95,12 @@ private struct ReclaimRow: View {
     let prune: () -> Void
     let openOverview: () -> Void
 
-    private var bytes: Int64? {
-        summary.pendingParts.count == ReclaimSummary.Part.allCases.count ? nil : summary.totalBytes
+    /// nil until something has been measured.
+    private var hasSomething: Bool? {
+        summary.pendingParts.count == ReclaimSummary.Part.allCases.count ? nil : summary.hasSomethingToFree
     }
+    /// "10.5 GB", "Up to 12.7 GB" when only Docker has something, "–" until something has been measured.
+    private var sizeText: String { hasSomething == nil ? DisplayText.bytes(nil) : summary.totalText }
     @State private var hovering = false
 
     var body: some View {
@@ -105,12 +108,12 @@ private struct ReclaimRow: View {
             HStack(spacing: 12) {
                 BonsaiTree(pads: BonsaiTree.pads(summary), height: 78, showsTags: false)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(bytes == 0 ? "All pruned" : "Ready to prune")
+                    Text(hasSomething == false ? "All pruned" : "Ready to prune")
                         .font(BonsaiFont.display(13, weight: .medium))
                         .foregroundStyle(Palette.secondaryText)
-                    Text(bytes == 0 ? "Nothing to free" : DisplayText.bytes(bytes))
-                        .font(BonsaiFont.display(bytes == 0 ? 20 : 30))
-                        .foregroundStyle(bytes == 0 ? Color.primary : Palette.jadeText)
+                    Text(hasSomething == false ? "Nothing to free" : sizeText)
+                        .font(BonsaiFont.display(hasSomething == false ? 20 : 30))
+                        .foregroundStyle(hasSomething == false ? Color.primary : Palette.jadeText)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -130,10 +133,10 @@ private struct ReclaimRow: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(bytes == 0 ? "Nothing to free" : "Ready to prune \(DisplayText.bytes(bytes))")
-            if let bytes, bytes > 0 {
+            .accessibilityLabel(hasSomething == false ? "Nothing to free" : "Ready to prune \(sizeText.lowercasedFirst)")
+            if hasSomething == true {
                 Button(action: prune) {
-                    Label("Prune \(DisplayText.bytes(bytes))…", systemImage: "scissors")
+                    Label("Prune \(sizeText.lowercasedFirst)…", systemImage: "scissors")
                         .frame(maxWidth: .infinity)
                 }
                 .prominentButton()

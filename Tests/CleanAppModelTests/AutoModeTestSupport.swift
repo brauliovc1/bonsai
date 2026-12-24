@@ -24,7 +24,7 @@ final class TestClock: @unchecked Sendable {
     }
 }
 
-/// Records what auto mode asks of notifications.
+/// Records what the app asks of notifications.
 @MainActor
 final class RecordingNotifier: Notifier {
     var authorizationRequests = 0
@@ -47,9 +47,9 @@ final class RecordingNotifier: Notifier {
     }
 }
 
-/// The demo world plus `atlas-edge`, clean and pushed, 29 days idle (one day short of the threshold), with
-/// a fake clock at the moment the ages count back from, a recording notifier, the screen models, and a disk
-/// that reads a fixed free space, never the free space of the Mac running the tests.
+/// The demo world plus Xcode DerivedData in its home (two folders of deleted projects, one of a live one), with a fake
+/// clock at the moment the ages count back from, a recording notifier, the screen models, and a disk that reads a fixed
+/// free space, never the free space of the Mac running the tests.
 @MainActor
 struct AutoWorld {
     /// What the world's disk reads as free unless a test says otherwise: far above the default 10 GB low-space
@@ -62,34 +62,38 @@ struct AutoWorld {
     let models: ScreenModels
     /// Kept for as long as the world: the models' runner answers through it (DerivedData asks `defaults`).
     let toolchain: FakeToolchain
+    /// The DerivedData folder in the world's home.
+    let derivedData: URL
 
     var app: AppModel { models.app }
     var autoMode: AutoModeModel { models.autoMode }
     var environment: CleanEnvironment { app.environment }
 
-    /// `enabledDaysAgo`: auto mode was turned on this many days before the clock (nil: off). 1 = inside the
-    /// report-only week, 8 = after it. `startDateMissing`: on, but with no `autoEnabledAt`. `gate`: git's
-    /// `worktree remove` and lsof stop at the gate when it is armed. `freeBytes`: what the disk reads as free, of
-    /// 500 GB on "Macintosh HD".
+    /// `enabledDaysAgo`: auto clean of `categories` was turned on this many days before the clock (nil: off). 1 = inside
+    /// the report-only week, 8 = after it. `gate`: git's `worktree remove` stops at the gate when it is armed.
+    /// `freeBytes`: what the disk reads as free, of 500 GB on "Macintosh HD".
     static func make(
         enabledDaysAgo: Int?,
-        includeClaude: Bool = false,
-        startDateMissing: Bool = false,
+        categories: [AutoCleanCategory] = [.derivedData],
         gate: ProcessGate? = nil,
         freeBytes: Int64 = plentyOfFreeSpace
     ) async throws -> AutoWorld {
         // Whole seconds: settings.json keeps dates to the second.
         let start = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         let demo = try await DemoWorld.build(now: start)
-        try await agedSibling(of: demo.fixture.scanRoot.appending(path: "atlas"), "edge", in: demo.fixture, days: 29, now: start)
+        let derivedData = DerivedDataFixture.root(in: demo.fixture.home)
+        try DerivedDataFixture.entry(in: derivedData, "Gone-aaa", workspace: goneWorkspace("A"), kibibytes: 40)
+        try DerivedDataFixture.entry(in: derivedData, "Gone-bbb", workspace: goneWorkspace("B"), kibibytes: 100)
+        try DerivedDataFixture.entry(in: derivedData, "Live-ccc", workspace: "/usr/bin", kibibytes: 500)
 
         let clock = TestClock(start)
         var environment = demo.fixture.environment(scanRoots: [demo.folder]).withFakeTools()
         environment.now = { clock.now }
-        var settings = Settings(includeClaudeInAuto: includeClaude)
+        var settings = Settings()
         if let days = enabledDaysAgo {
-            settings.autoEnabled = true
-            settings.autoEnabledAt = startDateMissing ? nil : start.addingTimeInterval(-TimeInterval(days) * 86_400)
+            for category in categories {
+                settings.autoCleanSince[category] = start.addingTimeInterval(-TimeInterval(days) * 86_400)
+            }
         }
         try SettingsStore(environment: environment).save(settings)
 
@@ -98,7 +102,6 @@ struct AutoWorld {
             try gate.install(in: demo.fixture.url, realGit: git.executable)
             git.executable = gate.git
             git.timeout = TestWait.limit
-            environment.tools.lsof = gate.lsof
         }
         let notifier = RecordingNotifier()
         let app = AppModel(environment: environment, git: git)
@@ -106,17 +109,14 @@ struct AutoWorld {
         app.disk.read = { _ in DiskSpaceModel.Reading(free: freeBytes, total: 500 * 1024 * 1024 * 1024, name: "Macintosh HD") }
         let toolchain = FakeToolchain()
         let models = ScreenModels(app: app, runner: toolchain.runner, notifier: notifier)
-        return AutoWorld(demo: demo, clock: clock, notifier: notifier, models: models, toolchain: toolchain)
+        return AutoWorld(demo: demo, clock: clock, notifier: notifier, models: models, toolchain: toolchain, derivedData: derivedData)
     }
 
     func remove() {
         demo.remove()
     }
 
-    func url(_ name: String) throws -> URL {
-        if name == "atlas-edge" { return demo.fixture.scanRoot.appending(path: name, directoryHint: .isDirectory) }
-        return try demo.url(name)
-    }
+    func url(_ name: String) throws -> URL { try demo.url(name) }
 
     func exists(_ name: String) throws -> Bool {
         FileManager.default.fileExists(atPath: try url(name).path)
@@ -130,33 +130,14 @@ struct AutoWorld {
         try RemovalLog(environment: environment).entries()
     }
 
-    /// Folder names of the worktrees the log says were removed.
+    /// The DerivedData folders still there, by name.
+    func derivedDataNames() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: derivedData.path).filter { !$0.hasPrefix(".") }.sorted()
+    }
+
+    /// Folder names the log says were removed.
     func removedNames() throws -> [String] {
-        try logEntries().map { URL(fileURLWithPath: $0.path).lastPathComponent }
-    }
-
-    func branchExists(_ branch: String) async -> Bool {
-        let atlas = demo.fixture.scanRoot.appending(path: "atlas")
-        return (try? await demo.fixture.run(["rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], in: atlas)) != nil
-    }
-
-    /// A clean sibling `<repo>-<name>` with one pushed commit, every date `days` (and an hour) before `now`,
-    /// so the idle clock reads `days` for the next 23 hours.
-    private static func agedSibling(of repo: URL, _ name: String, in fixture: GitFixture, days: Int, now: Date) async throws {
-        let date = now.addingTimeInterval(-(TimeInterval(days) * 86_400 + 3_600))
-        let stamp = "\(Int(date.timeIntervalSince1970)) +0000"
-        let dates = ["GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp]
-        let path = repo.deletingLastPathComponent().appending(path: "\(repo.lastPathComponent)-\(name)", directoryHint: .isDirectory)
-        try await fixture.run(["worktree", "add", "--quiet", "-b", name, path.path], in: repo, adding: dates)
-        try fixture.write("\(name)\n", to: "notes/\(name).md", in: path)
-        try await fixture.run(["add", "-A"], in: path, adding: dates)
-        try await fixture.run(["commit", "--quiet", "-m", "Add \(name)"], in: path, adding: dates)
-        try await fixture.run(["push", "--quiet", "-u", "origin", name], in: path, adding: dates)
-        try fixture.setModificationDate(date, of: path, recursively: true)
-        let gitDir = URL(fileURLWithPath: try await fixture.run(["rev-parse", "--absolute-git-dir"], in: path))
-        for file in ["index", "HEAD"] {
-            try fixture.setModificationDate(date, of: gitDir.appending(path: file))
-        }
+        try logEntries().map { URL(fileURLWithPath: $0.path).lastPathComponent }.sorted()
     }
 }
 

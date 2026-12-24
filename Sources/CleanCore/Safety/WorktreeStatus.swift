@@ -1,8 +1,8 @@
 /// One word for a worktree's verdict: the STATUS column of `scan`.
 public enum WorktreeStatus: Sendable, Hashable {
-    /// Auto mode would remove it.
+    /// Passes every check: clean, pushed, idle past the threshold, nothing to look at first.
     case autoReady
-    /// Can be removed by hand, not by auto mode.
+    /// Can be removed, with something to know first (its notes).
     case safe
     /// Can't be removed; the reason is the first blocker that is not "in use".
     case blocked(SafetyReason)
@@ -11,17 +11,17 @@ public enum WorktreeStatus: Sendable, Hashable {
 
     public var label: String {
         switch self {
-        case .autoReady: "AUTO-READY"
+        case .autoReady: "READY"
         case .safe: "SAFE"
         case .blocked(let reason): "BLOCKED: \(reason.label)"
         case .inUse: "IN USE"
         }
     }
 
-    /// The `--status` filter group: `auto-ready`, `safe` or `blocked` (in use counts as blocked).
+    /// The `--status` filter group: `ready`, `safe` or `blocked` (in use counts as blocked).
     public var group: String {
         switch self {
-        case .autoReady: "auto-ready"
+        case .autoReady: "ready"
         case .safe: "safe"
         case .blocked, .inUse: "blocked"
         }

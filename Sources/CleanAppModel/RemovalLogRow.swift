@@ -23,8 +23,10 @@ public struct RemovalLogRow: Identifiable, Hashable, Sendable {
             .lightClean: "Light clean",
             .derivedDataDelete: "Deleted orphaned DerivedData",
             .dockerPrune: "Docker prune",
+            .dockerVolumesDelete: "Deleted Docker volumes",
             .simulatorsDeleteUnavailable: "Deleted unavailable simulators",
             .cacheClean: "Cleaned tool cache",
+            .codexTempTrash: "Moved to the Trash",
         ]
         let action = labels[entry.action] ?? entry.action.rawValue
         return entry.mode == .auto ? "\(action) (auto)" : action
